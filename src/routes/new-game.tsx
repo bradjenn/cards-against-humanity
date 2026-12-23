@@ -206,7 +206,7 @@ function NewGamePage() {
                 <label
                   key={title}
                   className={cn(
-                    "dog-ear flex h-11 cursor-pointer items-center gap-2 pr-7 pl-4 font-bold",
+                    "flex h-11 cursor-pointer items-center gap-2 rounded-t-2xl px-4 font-bold -outline-offset-3 has-focus-visible:outline-3",
                     title === tab
                       ? "bg-surface"
                       : "bg-surface/60 text-muted hover:text-white",
