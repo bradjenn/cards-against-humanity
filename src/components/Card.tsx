@@ -9,7 +9,7 @@ function textSize(length: number) {
 }
 
 const FACE =
-  "card-face rounded-xl bg-white text-left font-bold text-black ring-1 ring-black/25";
+  "card-face rounded-xl bg-white text-left font-bold text-black ring-1 ring-black/40";
 
 /** A white card. No texts means it's face down. Several share one card. */
 export function Card({ texts, badge }: { texts: string[]; badge?: string }) {

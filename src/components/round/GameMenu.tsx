@@ -1,6 +1,7 @@
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { InviteLink } from "@/components/game/InviteLink";
+import { ModeButton } from "@/components/ModeButton";
 import { ErrorNote } from "@/components/Notice";
 import { Sheet } from "@/components/Sheet";
 import { HOUSE_RULES } from "@/domain/rules";
@@ -116,6 +117,7 @@ export function GameMenu({
             ))}
           </ul>
           <InviteLink game={game} />
+          <ModeButton className="btn-secondary btn-block" />
           <ErrorNote>{error}</ErrorNote>
           {canHost && (
             <div className="grid gap-2">

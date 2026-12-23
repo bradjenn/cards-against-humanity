@@ -8,6 +8,22 @@ test("goes from home to the stats and back", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Stats" })).toBeVisible();
 });
 
+test("switches to light mode and remembers it", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveCSS(
+    "background-color",
+    "rgb(0, 0, 0)",
+  );
+  await page.getByRole("button", { name: "Light mode" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Dark mode" })).toBeVisible();
+  await expect(page.locator("html")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+});
+
 test.describe("New game", () => {
   test("goes from home to a lobby and remembers your name", async ({
     page,

@@ -11,6 +11,21 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Cards" />
+    <script>
+      // Before anything is drawn, so light mode never flashes black.
+      const prefersLight = matchMedia("(prefers-color-scheme: light)");
+      function applyMode() {
+        const mode =
+          localStorage.getItem("cah_mode") ??
+          (prefersLight.matches ? "light" : "dark");
+        document.documentElement.dataset.mode = mode;
+        document.querySelector("meta[name=theme-color]").content =
+          mode === "light" ? "#ffffff" : "#000000";
+      }
+      applyMode();
+      prefersLight.addEventListener("change", applyMode);
+      addEventListener("cah-mode", applyMode);
+    </script>
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="/logo192.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

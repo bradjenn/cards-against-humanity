@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useConvex } from "convex/react";
+import { ChartNoAxesColumn } from "lucide-react";
 import { useState } from "react";
+import { ModeButton } from "@/components/ModeButton";
 import { ErrorNote } from "@/components/Notice";
 import { useRun } from "@/hooks/useRun";
 import { api } from "@/lib/convexApi";
@@ -29,9 +31,13 @@ function HomePage() {
             Start a new game
           </Link>
           <JoinByCode />
-          <Link to="/stats" className="btn btn-ghost btn-block">
-            Stats
-          </Link>
+          <div className="grid grid-cols-2 gap-2">
+            <Link to="/stats" className="btn btn-ghost">
+              <ChartNoAxesColumn size={18} />
+              Stats
+            </Link>
+            <ModeButton className="btn-ghost" />
+          </div>
         </div>
       </main>
 

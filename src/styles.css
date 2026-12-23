@@ -5,7 +5,7 @@
 }
 
 /* Black and white only. The screen is the black card; white is for cards and
-   for the one thing to press next. */
+   for the one thing to press next. Light mode swaps the two, further down. */
 @plugin "daisyui/theme" {
   name: "cah";
   default: false;
@@ -15,25 +15,25 @@
   --color-base-100: #1c1c1e;
   --color-base-200: #2c2c2e;
   --color-base-300: #3a3a3c;
-  --color-base-content: #ffffff;
+  --color-base-content: var(--color-white);
 
-  --color-primary: #ffffff;
-  --color-primary-content: #000000;
+  --color-primary: var(--color-white);
+  --color-primary-content: var(--color-black);
   --color-secondary: #2c2c2e;
-  --color-secondary-content: #ffffff;
-  --color-accent: #ffffff;
-  --color-accent-content: #000000;
+  --color-secondary-content: var(--color-white);
+  --color-accent: var(--color-white);
+  --color-accent-content: var(--color-black);
   --color-neutral: #2c2c2e;
-  --color-neutral-content: #ffffff;
+  --color-neutral-content: var(--color-white);
 
-  --color-info: #ffffff;
-  --color-info-content: #000000;
-  --color-success: #ffffff;
-  --color-success-content: #000000;
-  --color-warning: #ffffff;
-  --color-warning-content: #000000;
-  --color-error: #ffffff;
-  --color-error-content: #000000;
+  --color-info: var(--color-white);
+  --color-info-content: var(--color-black);
+  --color-success: var(--color-white);
+  --color-success-content: var(--color-black);
+  --color-warning: var(--color-white);
+  --color-warning-content: var(--color-black);
+  --color-error: var(--color-white);
+  --color-error-content: var(--color-black);
 
   --radius-selector: 2rem;
   --radius-field: 1rem;
@@ -56,11 +56,41 @@
   --color-muted: #a1a1a6;
 }
 
+/* The exact reverse: "white" paints black and "black" paints white, so every
+   screen works in both modes without knowing which one it's in. */
+:root[data-mode="light"] {
+  color-scheme: light;
+  --color-white: #000;
+  --color-black: #fff;
+  --color-surface: #f2f2f2;
+  --color-muted: #636363;
+  --color-base-100: #f2f2f2;
+  --color-base-200: #e6e6e6;
+  --color-base-300: #d4d4d4;
+  --color-secondary: #e6e6e6;
+  --color-neutral: #e6e6e6;
+}
+
+/* Confetti is drawn white, on a canvas of its own. */
+:root[data-mode="light"] > body > canvas {
+  filter: invert(1);
+}
+
+/* An installed iPhone app always has white status bar text. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 300;
+  height: env(safe-area-inset-top);
+  background: #000;
+}
+
 @layer base {
   :root {
-    --root-bg: #000000;
-    background: #000000;
-    color: #ffffff;
+    --root-bg: var(--color-black);
+    background: var(--color-black);
+    color: var(--color-white);
   }
 
   body {
@@ -81,7 +111,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid #ffffff;
+    outline: 3px solid var(--color-white);
     outline-offset: 3px;
   }
 }
@@ -108,7 +138,7 @@ label,
 .field {
   border: 0;
   border-radius: var(--radius-field);
-  background-color: rgb(255 255 255 / 0.11);
+  background-color: color-mix(in srgb, var(--color-white) 11%, transparent);
   font-size: 1.0625rem;
 }
 
@@ -124,9 +154,9 @@ label,
 }
 
 .toggle:checked {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  border-color: var(--color-white);
+  color: var(--color-black);
 }
 
 .btn:active {
