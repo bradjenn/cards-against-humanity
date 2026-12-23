@@ -9,6 +9,7 @@
     "convex:mark-official": "node scripts/import-cards-to-convex.mjs convex/data/cah-cards-full.json --official-only",
     "dev": "vite dev --port 3000 --host",
     "build": "vite build",
+    "deploy": "convex deploy --yes --cmd 'npm run build' --cmd-url-env-var-name VITE_CONVEX_URL && wrangler deploy",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -43,6 +44,7 @@
     "daisyui": "^5.8.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

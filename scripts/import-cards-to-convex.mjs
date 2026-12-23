@@ -6,12 +6,12 @@ const DEFAULT_BATCH_SIZE = 500;
 
 const jsonPath = process.argv[2];
 // For packs imported before the official flag existed; skips the slow part.
-const onlyMarkOfficial = process.argv[3] === "--official-only";
+const onlyMarkOfficial = process.argv.includes("--official-only");
 const batchSize = Number(process.argv[3]) || DEFAULT_BATCH_SIZE;
 
 if (!jsonPath) {
   console.error(
-    "Usage: node scripts/import-cards-to-convex.mjs <cards-json-path> [batch-size | --official-only]",
+    "Usage: node scripts/import-cards-to-convex.mjs <cards-json-path> [batch-size] [--official-only] [--prod]",
   );
   process.exit(1);
 }
@@ -23,6 +23,8 @@ if (!Array.isArray(packs)) {
   console.error("Expected a JSON array of packs.");
   process.exit(1);
 }
+
+const target = process.argv.includes("--prod") ? ["--prod"] : [];
 
 let inserted = 0;
 let skipped = 0;
@@ -81,7 +83,7 @@ function normalizeCards(cards, type) {
 function convexRun(name, args) {
   const output = execFileSync(
     "npx",
-    ["convex", "run", name, JSON.stringify(args)],
+    ["convex", "run", ...target, name, JSON.stringify(args)],
     { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
   );
   return JSON.parse(output || "null");

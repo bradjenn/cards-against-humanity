@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cah-game",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Links like /game/some-slug are routes in the app, not files.
+    "not_found_handling": "single-page-application"
+  }
+}

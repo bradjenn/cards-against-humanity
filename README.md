@@ -100,7 +100,12 @@ npm run preview
 
 ### Hosting
 
-`npm run build` writes static files to `dist/`. Any static host works, as long
+`npm run deploy` pushes the backend to your Convex production deployment and
+the site to Cloudflare. A new production database has no cards, so fill it once
+with `npm run convex:import-cards -- --prod`. AI settings are separate there
+too: add `--prod` to the `convex env set` commands above.
+
+To host it elsewhere, `npm run build` writes static files to `dist/`. Any static host works, as long
 as it serves `index.html` for paths it doesn't know (a "single-page app"
 rewrite). Set `VITE_CONVEX_URL` when building. To play full screen on an
 iPhone, open the site in Safari and choose Share, then Add to Home Screen.
