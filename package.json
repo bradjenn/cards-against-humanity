@@ -6,6 +6,7 @@
     "convex:dev": "convex dev",
     "convex:import-cards": "node scripts/import-cards-to-convex.mjs convex/data/cah-cards-full.json",
     "convex:seed": "convex run seed:seedSamplePack",
+    "convex:mark-official": "node scripts/import-cards-to-convex.mjs convex/data/cah-cards-full.json --official-only",
     "dev": "vite dev --port 3000 --host",
     "build": "vite build",
     "preview": "vite preview",

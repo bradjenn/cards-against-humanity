@@ -30,20 +30,20 @@ export function InviteLink({ game }: { game: Game }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-      <p>
-        Game code{" "}
-        <strong className="ml-1 text-3xl font-black tracking-wider select-text">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="leading-tight">
+        <span className="block text-sm text-muted">Game code</span>
+        <strong className="text-3xl font-bold tracking-wider select-text">
           {game.join_code}
         </strong>
       </p>
       {canShare ? (
-        <button type="button" className="btn btn-outline" onClick={share}>
+        <button type="button" className="btn btn-secondary" onClick={share}>
           <Share size={18} />
           Invite people
         </button>
       ) : (
-        <button type="button" className="btn btn-outline" onClick={copy}>
+        <button type="button" className="btn btn-secondary" onClick={copy}>
           {copied ? <Check size={18} /> : <Copy size={18} />}
           {copied ? "Link copied" : "Copy invite link"}
         </button>

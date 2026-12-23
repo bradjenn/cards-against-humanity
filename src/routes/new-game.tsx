@@ -1,26 +1,24 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import {
-  adjectives,
-  animals,
-  colors,
-  uniqueNamesGenerator,
-} from "unique-names-generator";
+import { BackLink } from "@/components/BackLink";
 import { ErrorNote, Loading } from "@/components/Notice";
-import { Wordmark } from "@/components/Wordmark";
-import { DEFAULT_TARGET_SCORE } from "@/domain/rules";
+import {
+  DEFAULT_TARGET_SCORE,
+  HOUSE_RULES,
+  type HouseRule,
+} from "@/domain/rules";
 import { useRun } from "@/hooks/useRun";
 import { saveName, useSession } from "@/hooks/useSession";
 import { api } from "@/lib/convexApi";
-import { cn } from "@/lib/utils";
+import { cn, newSlug } from "@/lib/utils";
 
 const DEFAULT_PACK = "CAH Base Set";
 const LENGTHS = [
-  { score: 5, label: "First to 5" },
-  { score: DEFAULT_TARGET_SCORE, label: `First to ${DEFAULT_TARGET_SCORE}` },
-  { score: 10, label: "First to 10" },
-  { score: null, label: "Until we stop" },
+  { score: 5, label: "5 points" },
+  { score: DEFAULT_TARGET_SCORE, label: `${DEFAULT_TARGET_SCORE} points` },
+  { score: 10, label: "10 points" },
+  { score: null, label: "Endless" },
 ];
 
 export const Route = createFileRoute("/new-game")({
@@ -28,28 +26,30 @@ export const Route = createFileRoute("/new-game")({
 });
 
 function NewGamePage() {
-  const navigate = useNavigate();
+  const navigate = Route.useNavigate();
   const session = useSession();
   const createGame = useMutation(api.game.createGame);
   const packs = useQuery(api.game.getPacks, {});
   const { run, pending, error } = useRun();
 
-  // Null until edited, so the saved name and default pack can show first.
-  const [typedName, setTypedName] = useState<string | null>(null);
+  const [name, setName] = useState(session.name);
+  // Null until edited, so the default pack can be chosen once they load.
   const [chosenPacks, setChosenPacks] = useState<string[] | null>(null);
   const [targetScore, setTargetScore] = useState<number | null>(
     DEFAULT_TARGET_SCORE,
   );
+  const [houseRules, setHouseRules] = useState<HouseRule[]>(
+    HOUSE_RULES.filter((rule) => rule.isDefault).map((rule) => rule.key),
+  );
   const [search, setSearch] = useState("");
 
-  if (!session || !packs) return <Loading>Fetching the packs…</Loading>;
+  if (!packs) return <Loading>Fetching the packs…</Loading>;
 
-  const name = typedName ?? session.name;
   const selectedIds =
     chosenPacks ??
     packs.filter((pack) => pack.name === DEFAULT_PACK).map((pack) => pack.id);
   const selected = packs.filter((pack) => selectedIds.includes(pack.id));
-  const visible = packs
+  const matches = packs
     .filter((pack) =>
       pack.name.toLowerCase().includes(search.trim().toLowerCase()),
     )
@@ -57,65 +57,71 @@ function NewGamePage() {
       (a, b) =>
         Number(b.name === DEFAULT_PACK) - Number(a.name === DEFAULT_PACK),
     );
-  const allVisible = visible.every((pack) => selectedIds.includes(pack.id));
+  // Before the official packs are marked there's nothing to tell apart.
+  const hasOfficial = packs.some((pack) => pack.official);
+  const groups = [
+    { title: "Official packs", packs: matches.filter((p) => p.official) },
+    {
+      title: hasOfficial ? "Made by fans" : "Card packs",
+      packs: matches.filter((p) => !p.official),
+    },
+  ].filter((group) => group.packs.length > 0);
   const white = selected.reduce((sum, pack) => sum + pack.white_card_count, 0);
   const black = selected.reduce((sum, pack) => sum + pack.black_card_count, 0);
 
-  function toggleVisible() {
-    const ids = visible.map((pack) => pack.id as string);
+  function toggleAll(ids: string[], isOn: boolean) {
     setChosenPacks(
-      allVisible
-        ? selectedIds.filter((id) => !ids.includes(id))
-        : [...new Set([...selectedIds, ...ids])],
+      isOn
+        ? [...new Set([...selectedIds, ...ids])]
+        : selectedIds.filter((id) => !ids.includes(id)),
     );
   }
 
   return (
     <form
-      className="mx-auto max-w-4xl space-y-10 px-4 pt-6 pb-36"
+      className="mx-auto max-w-lg space-y-8 px-5 pt-3 pb-40"
       onSubmit={(event) => {
         event.preventDefault();
         void run(async () => {
-          const slug = uniqueNamesGenerator({
-            dictionaries: [adjectives, colors, animals],
-            separator: "-",
-            style: "lowerCase",
-          });
+          const slug = newSlug();
           await createGame({
             slug,
             packs: selected.map((pack) => pack.id),
             hostName: name,
             token: session.token,
             targetScore,
+            houseRules,
           });
           saveName(name);
           await navigate({ to: "/game/$slug", params: { slug } });
         });
       }}
     >
-      <Wordmark />
-      <h1 className="text-5xl font-black sm:text-6xl">New game</h1>
+      <div>
+        <BackLink />
+        <h1 className="mt-1 text-4xl font-bold">New game</h1>
+      </div>
 
-      <label className="block max-w-sm space-y-2">
-        <span className="block text-xl font-black">Your name</span>
+      <label className="block space-y-2">
+        <span className="block font-bold">Your name</span>
         <input
           className="input input-lg w-full"
           value={name}
           maxLength={30}
           autoComplete="nickname"
-          onChange={(event) => setTypedName(event.target.value)}
+          onChange={(event) => setName(event.target.value)}
         />
       </label>
 
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-xl font-black">How long?</legend>
-        <div className="flex flex-wrap gap-2">
+      <fieldset>
+        <legend className="mb-2 font-bold">Play to</legend>
+        <div className="grid grid-cols-4 rounded-xl bg-surface p-1">
           {LENGTHS.map(({ score, label }) => (
             <label
               key={label}
               className={cn(
-                "btn has-focus-visible:outline-3",
-                targetScore === score ? "btn-primary" : "btn-outline",
+                "cursor-pointer rounded-lg py-2 text-center text-sm font-bold has-focus-visible:outline-3",
+                targetScore === score && "bg-white text-black",
               )}
             >
               <input
@@ -131,77 +137,102 @@ function NewGamePage() {
         </div>
       </fieldset>
 
-      <fieldset className="space-y-3">
-        <legend className="mb-2 text-xl font-black">Card packs</legend>
-        <div className="flex flex-wrap gap-2">
+      <fieldset>
+        <legend className="mb-2 font-bold">House rules</legend>
+        <ul className="divide-y divide-white/15 rounded-2xl bg-surface">
+          {HOUSE_RULES.map((rule) => (
+            <li key={rule.key}>
+              <label className="flex cursor-pointer items-center gap-4 px-4 py-3">
+                <span className="flex-1 leading-snug">
+                  <span className="block font-bold">{rule.name}</span>
+                  <span className="text-sm text-muted">{rule.detail}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="toggle toggle-lg shrink-0"
+                  aria-label={rule.name}
+                  aria-checked={houseRules.includes(rule.key)}
+                  checked={houseRules.includes(rule.key)}
+                  onChange={(event) =>
+                    setHouseRules(
+                      event.target.checked
+                        ? [...houseRules, rule.key]
+                        : houseRules.filter((key) => key !== rule.key),
+                    )
+                  }
+                />
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+
+      <div className="space-y-6">
+        {packs.length === 0 ? (
+          <p className="font-bold">
+            There are no packs yet. Run <code>npm run convex:seed</code> to add
+            the starter pack.
+          </p>
+        ) : (
           <input
             type="search"
-            className="input min-w-0 flex-1"
+            className="input w-full"
             aria-label="Search packs"
             placeholder={`Search ${packs.length} packs`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <button
-            type="button"
-            className="btn btn-outline"
-            disabled={visible.length === 0}
-            onClick={toggleVisible}
-          >
-            {allVisible ? "Clear" : "Select"} all {visible.length}
-          </button>
-        </div>
-
-        {packs.length === 0 && (
-          <p className="font-bold">
-            There are no packs yet. Run <code>npm run convex:seed</code> to add
-            the starter pack.
-          </p>
         )}
-        {packs.length > 0 && visible.length === 0 && (
+        {packs.length > 0 && groups.length === 0 && (
           <p className="font-bold">No pack matches "{search}".</p>
         )}
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {visible.map((pack) => {
-            const isSelected = selectedIds.includes(pack.id);
-            return (
-              <li key={pack.id}>
-                <label
-                  className={cn(
-                    "flex h-full cursor-pointer items-center gap-3 rounded-xl p-3 has-focus-visible:outline-3",
-                    isSelected ? "bg-black text-white" : "bg-white",
-                  )}
+        {groups.map((group) => {
+          const ids = group.packs.map((pack) => pack.id as string);
+          const hasAll = ids.every((id) => selectedIds.includes(id));
+          return (
+            <fieldset key={group.title}>
+              <legend className="sr-only">{group.title}</legend>
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="font-bold tracking-normal">{group.title}</h2>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm -mr-3"
+                  onClick={() => toggleAll(ids, !hasAll)}
                 >
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm rounded-md border-current checked:bg-white checked:text-black"
-                    checked={isSelected}
-                    onChange={() =>
-                      setChosenPacks(
-                        isSelected
-                          ? selectedIds.filter((id) => id !== pack.id)
-                          : [...selectedIds, pack.id],
-                      )
-                    }
-                  />
-                  <span className="flex-1 leading-tight font-bold">
-                    {pack.name}
-                  </span>
-                  <span className="text-sm whitespace-nowrap tabular-nums">
-                    {pack.white_card_count + pack.black_card_count} cards
-                  </span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      </fieldset>
+                  {hasAll ? "Clear" : "Select"} all {ids.length}
+                </button>
+              </div>
+              <ul className="divide-y divide-white/15 rounded-2xl bg-surface">
+                {group.packs.map((pack) => (
+                  <li key={pack.id}>
+                    <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
+                      <input
+                        type="checkbox"
+                        className="checkbox checkbox-sm checkbox-primary"
+                        checked={selectedIds.includes(pack.id)}
+                        onChange={(event) =>
+                          toggleAll([pack.id], event.target.checked)
+                        }
+                      />
+                      <span className="flex-1 leading-tight">{pack.name}</span>
+                      <span className="text-sm text-muted tabular-nums">
+                        {pack.white_card_count + pack.black_card_count}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          );
+        })}
+      </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-black bg-table">
-        <div className="mx-auto max-w-4xl space-y-2 px-4 pt-3 pb-safe">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-black">
+        <div className="mx-auto max-w-lg space-y-2 px-5 pt-3 pb-safe">
           <ErrorNote>{error}</ErrorNote>
           <div className="flex items-center justify-between gap-4">
-            <p className="leading-tight font-bold">
+            <p className="text-sm leading-tight text-muted">
               {white.toLocaleString()} white and {black.toLocaleString()} black
               cards
             </p>

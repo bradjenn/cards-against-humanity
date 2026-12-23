@@ -33,42 +33,40 @@ export function LobbyPlayers({
 
   return (
     <section className="space-y-3">
-      <h2 className="text-2xl font-black">
+      <h2 className="text-2xl font-bold">
         {players.length} {players.length === 1 ? "player" : "players"}
       </h2>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+      <ul className="divide-y divide-white/15 rounded-2xl bg-surface">
         {players.map((player) => (
           <li
             key={player.id}
             className={cn(
-              "flex min-h-28 flex-col justify-between rounded-2xl bg-white p-4",
-              !isOnline(player) && "opacity-60",
+              "flex min-h-14 items-center gap-3 px-4 py-2",
+              !isOnline(player) && "opacity-50",
             )}
           >
-            <div className="flex items-start justify-between gap-1">
-              <span className="min-w-0 text-lg leading-tight font-extrabold break-words">
-                {player.name}
-              </span>
-              {canHost && player.id !== meId && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-square btn-sm -mt-1.5 -mr-2"
-                  aria-label={`Remove ${player.name}`}
-                  onClick={() =>
-                    run(() =>
-                      removePlayer({
-                        gameId: game.id,
-                        token,
-                        playerId: player.id,
-                      }),
-                    )
-                  }
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-            <span className="text-sm">{describe(player)}</span>
+            <span className="min-w-0 flex-1 leading-tight font-bold break-words">
+              {player.name}
+            </span>
+            <span className="text-sm text-muted">{describe(player)}</span>
+            {canHost && player.id !== meId && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-square btn-sm -mr-2"
+                aria-label={`Remove ${player.name}`}
+                onClick={() =>
+                  run(() =>
+                    removePlayer({
+                      gameId: game.id,
+                      token,
+                      playerId: player.id,
+                    }),
+                  )
+                }
+              >
+                <X size={16} />
+              </button>
+            )}
           </li>
         ))}
       </ul>

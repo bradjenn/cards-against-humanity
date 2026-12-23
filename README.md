@@ -1,14 +1,17 @@
 # Cards Against Humanity
 
-A real-time multiplayer web version of the party game for horrible people. Play with friends online - no physical cards required.
+The party game for horrible people, for a room full of people who left the box at home. Your phone is your hand of cards. The Card Czar reads out loud.
 
 ## Features
 
-- **Real-time multiplayer** - 3+ players, each on their own device
+- **A hand you can hold** - thumb through your cards, swipe one up to play it, swipe up the winner
+- **The real rules** - the Card Czar, Pick 2s, gambling your points, and whoever pooped last goes first
+- **House rules** - Happy Ending, Never Have I Ever, Rebooting the Universe, Packing Heat, Rando Cardrissian and God Is Dead
+- **Play again** - one tap brings the same table into a new game
 - **Join by link or code** - including halfway through a game
 - **Anonymous answers** - authors stay on the server until a winner is picked
 - **Bots** - fill empty seats with roster bots, or invent your own. They play and judge on the server, for free. AI is optional
-- **200+ card packs** - searchable when you set up a game
+- **200+ card packs** - official ones first, repeats removed
 - **Pick a length** - first to 5, 7 or 10, or play until the host stops
 - **Nobody gets stuck** - online status, removing idle players, and hosting passes on if the host disappears
 - **Feels like an app** - add it to your home screen for full screen, with the screen kept on during games
@@ -16,18 +19,18 @@ A real-time multiplayer web version of the party game for horrible people. Play 
 
 ## Tech Stack
 
-- **Framework**: [TanStack Start](https://tanstack.com/start) (React 19 + SSR)
+- **App**: React 19, built by [Vite](https://vite.dev) into static files
+- **Gestures and animation**: [Motion](https://motion.dev)
 - **Routing**: [TanStack Router](https://tanstack.com/router) (file-based)
 - **Database & Realtime**: [Convex](https://www.convex.dev)
 - **Styling**: [Tailwind CSS](https://tailwindcss.com) + [DaisyUI](https://daisyui.com)
 - **Testing**: [Vitest](https://vitest.dev) + [Playwright](https://playwright.dev)
-- **Server**: [Nitro](https://nitro.unjs.io)
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.12+
 - npm
 - A Convex project
 
@@ -40,6 +43,7 @@ AI bots are optional and run on Convex, so their settings live there:
 ```bash
 npx convex env set AI_JUDGE_ENABLED true
 npx convex env set OPENAI_API_KEY your_openai_api_key
+npx convex env set AI_DAILY_LIMIT 300   # optional, calls a day across all games
 ```
 
 ### Installation
@@ -65,10 +69,12 @@ npm run convex:import-cards
 Convex will generate the canonical files in `convex/_generated`. The checked-in
 stubs are only there so the app can build before a deployment is configured.
 
+Imported your cards before official packs were marked? Run
+`npm run convex:mark-official` once instead of importing everything again.
+
 The full card import reads `convex/data/cah-cards-full.json`. The card data was
-originally credited to Chris Hallberg's JSON Against Humanity project and is
-subject to the applicable Creative Commons/non-commercial licenses of the
-source decks.
+originally credited to Chris Hallberg's JSON Against Humanity project. See
+[License](#license).
 
 ## Development
 
@@ -92,15 +98,26 @@ npm run build
 npm run preview
 ```
 
+### Hosting
+
+`npm run build` writes static files to `dist/`. Any static host works, as long
+as it serves `index.html` for paths it doesn't know (a "single-page app"
+rewrite). Set `VITE_CONVEX_URL` when building. To play full screen on an
+iPhone, open the site in Safari and choose Share, then Add to Home Screen.
+
 ## How to Play
 
 1. **Create a game** - enter your name, choose a length and card packs
 2. **Share the link or code** - you need 3 players, and bots count
 3. **Each round**
-   - Everyone but the judge plays white cards to fill the black card
-   - The judge turns the answers over one by one and picks the funniest
-   - The winner gets a point and the next player judges
-4. **First to the target wins**, or the host ends the game from the menu
+   - The Card Czar reads the black card out loud
+   - Everyone else swipes up a white card and hands it over
+   - The Czar turns the answers over one by one, reads them out, and swipes up the funniest
+   - The winner gets a point and the next player is Card Czar
+4. **Finish on the haiku** once someone reaches the target, or whenever the host calls it from the menu
+
+Have a point? On a Pick 1 you can bet it to play a second card. Win with either
+and you keep your point. Lose, and the winner takes it.
 
 ## Project Structure
 
@@ -112,7 +129,7 @@ convex/
 ├── stats.ts        # Home page leaderboards
 └── seed.ts         # Card imports (internal, run through the Convex CLI)
 src/
-├── components/     # Cards, lobby (game/) and round (round/) UI
+├── components/     # Fan, Card, Sheet, plus lobby (game/) and round (round/) UI
 ├── domain/         # Pure rules, used by both the UI and Convex
 ├── hooks/          # Session, presence, and running mutations
 └── routes/         # File-based routes (pages)
@@ -120,4 +137,12 @@ src/
 
 ## License
 
-This project is for personal/educational use. Cards Against Humanity is a trademark of Cards Against Humanity LLC.
+An unofficial, non-commercial fan project. It isn't made or endorsed by Cards
+Against Humanity.
+
+The card text is by [Cards Against Humanity](https://cardsagainsthumanity.com),
+under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/):
+credit them, don't make money from it, and share changes under the same licence.
+That licence covers the writing. The name, logo and slogan are theirs, so a
+public version of this app should go by another name. Fan-made packs belong to
+their authors.

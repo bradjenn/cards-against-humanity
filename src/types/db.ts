@@ -9,3 +9,4 @@ export type RoundPage = NonNullable<
 export type Game = Lobby["game"];
 export type GamePlayer = Lobby["players"][number];
 export type Submission = RoundPage["submissions"][number];
+export type HandCard = NonNullable<RoundPage["me"]>["hand"][number];

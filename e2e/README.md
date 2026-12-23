@@ -15,4 +15,4 @@ local one in a separate checkout: `CONVEX_AGENT_MODE=anonymous npx convex dev`.
 
 - `create-game.spec.ts` - setting up a game
 - `join-game.spec.ts` - lobby, codes, removing players, joining late
-- `game-flow.spec.ts` - a full game between people, and one with bots
+- `game-flow.spec.ts` - full games: between people, gambling, voting, and one person swiping against bots

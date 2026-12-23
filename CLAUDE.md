@@ -6,12 +6,13 @@ This file provides guidance to Claude Code when working with this repository.
 
 This is a Cards Against Humanity-style multiplayer game built with:
 
-- TanStack Router and TanStack Start
+- TanStack Router (static single-page app, no server rendering)
 - React 19
 - Convex for database, realtime queries, mutations, and actions
 - Tailwind CSS and DaisyUI
+- Motion for gestures and animation
 - Vitest and Playwright
-- Vite and Nitro
+- Vite
 
 ## Development Commands
 
@@ -41,9 +42,11 @@ Convex requires `VITE_CONVEX_URL`. AI bots also need `AI_JUDGE_ENABLED=true` and
 ### Rules that must hold
 
 - **Identity is a token.** Each browser keeps a private `cah_token` in localStorage (`useSession`). Mutations take the token, never a player id, because player ids are visible to everyone. Never return `token` from a query.
-- **Hidden means not sent.** `getRoundPage` returns `cards: null` for face-down answers and `author: null` until there's a winner. The judge picks a submission id, not a player.
-- **Bots run on the server.** `startNextRound` and `wakeBotJudge` schedule them. Never drive a bot from the client. Every AI turn schedules a free fallback too.
-- **A round must always be able to finish.** Leaving goes through `removePlayer`, which passes on hosting and judging. Any player can act as host while the host is offline (`requireHost`, mirrored in `usePresence`).
+- **Hidden means not sent.** `getRoundPage` returns `cards: null` for face-down answers and `author: null` until there's a winner. While people are still playing it returns only your own answers.
+- **An answer isn't a player.** Someone who gambles has two answers in a round. Winners and votes are submission ids.
+- **Cards and points are conserved.** Whatever voids a round or removes a player must put Rando's cards back in the deck and return gambled points.
+- **Bots run on the server.** `startNextRound` and `wakeBots` schedule them. Never drive a bot from the client. Every AI turn schedules a free fallback too, and `claimAiCall` caps spending per game and per day.
+- **A round must always be able to finish.** Leaving goes through `removePlayer`, which passes on hosting and judging. `rounds.judgeId` is null when God Is Dead and the table votes. Rando is a player with no hand: never wait for him. Any player can act as host while the host is offline (`requireHost`, mirrored in `usePresence`).
 - Errors meant for players are `ConvexError`; `useRun` shows them.
 
 ### Routing
@@ -58,11 +61,16 @@ The `game_` prefix stops a page nesting inside the lobby, which has no `<Outlet 
 
 ### Domain Logic
 
-`src/domain/` holds pure rules (`rules.ts`, `roundPhase.ts`, `deck.ts`, `botStrategy.ts`). Convex imports them with relative paths, so files there must not use the `@/` alias.
+`src/domain/` holds pure rules (`rules.ts` with the house rules list, `roundPhase.ts`, `deck.ts`, `botStrategy.ts`). Convex imports them with relative paths, so files there must not use the `@/` alias.
 
 ### Design
 
-Only cards are black and white. The table is pink (`bg-table`), or yellow (`bg-judge`) when you're the judge. Red (`bg-sticker`) is for winners and errors.
+Black and white only. The screen is the black card, white is for cards and the one button to press next. The words are official: Card Czar, not judge.
+
+- `Fan` is every group of cards: your hand, the Czar's pile, voting, results. One motion value (`progress`) drives all card positions; don't put per-frame state in React.
+- Every swipe also works as a tap, a button and a key.
+- `Sheet` is every dialog.
+- Check card changes in WebKit, not only Chrome. Safari ignored `backface-visibility` here and showed every card mirrored.
 
 ## Notes
 

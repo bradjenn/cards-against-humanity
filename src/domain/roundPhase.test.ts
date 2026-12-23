@@ -4,18 +4,23 @@ import { getRoundPhase } from "./roundPhase";
 const base = {
   hasWinner: false,
   revealedCount: 0,
-  submissionCount: 0,
-  expectedSubmissions: 2,
+  answerCount: 0,
+  isWaiting: true,
 };
 
 describe("getRoundPhase", () => {
   it("walks through a round", () => {
     expect(getRoundPhase(base)).toBe("WAITING_FOR_SUBMISSIONS");
-    expect(getRoundPhase({ ...base, submissionCount: 2 })).toBe(
+    expect(getRoundPhase({ ...base, answerCount: 2, isWaiting: false })).toBe(
       "REVEALING_SUBMISSIONS",
     );
     expect(
-      getRoundPhase({ ...base, submissionCount: 2, revealedCount: 2 }),
+      getRoundPhase({
+        ...base,
+        answerCount: 2,
+        revealedCount: 2,
+        isWaiting: false,
+      }),
     ).toBe("PICKING_WINNER");
     expect(getRoundPhase({ ...base, hasWinner: true })).toBe("ROUND_COMPLETE");
   });
@@ -24,9 +29,8 @@ describe("getRoundPhase", () => {
     expect(
       getRoundPhase({
         ...base,
-        submissionCount: 2,
+        answerCount: 2,
         revealedCount: 1,
-        expectedSubmissions: 3,
       }),
     ).toBe("REVEALING_SUBMISSIONS");
   });

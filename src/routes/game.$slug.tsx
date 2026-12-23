@@ -1,11 +1,13 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
+import { BackLink } from "@/components/BackLink";
+import { FirstCzar } from "@/components/game/FirstCzar";
 import { HostControls } from "@/components/game/HostControls";
 import { InviteLink } from "@/components/game/InviteLink";
 import { JoinForm } from "@/components/game/JoinForm";
 import { LobbyPlayers } from "@/components/game/LobbyPlayers";
 import { Loading, NotFound } from "@/components/Notice";
-import { Wordmark } from "@/components/Wordmark";
+import { HOUSE_RULES } from "@/domain/rules";
 import { usePresence } from "@/hooks/usePresence";
 import { useSession } from "@/hooks/useSession";
 import { api } from "@/lib/convexApi";
@@ -17,15 +19,10 @@ export const Route = createFileRoute("/game/$slug")({
 
 function LobbyPage() {
   const { slug } = Route.useParams();
-  const session = useSession();
-  const lobby = useQuery(
-    api.game.getLobby,
-    session ? { slug, token: session.token } : "skip",
-  );
+  const { token, name } = useSession();
+  const lobby = useQuery(api.game.getLobby, { slug, token });
 
-  if (!session || lobby === undefined) {
-    return <Loading>Finding the game…</Loading>;
-  }
+  if (lobby === undefined) return <Loading>Finding the game…</Loading>;
   if (lobby === null) return <NotFound>There's no game here</NotFound>;
 
   const { game, me_id } = lobby;
@@ -43,11 +40,7 @@ function LobbyPage() {
   }
 
   return (
-    <LobbyContent
-      lobby={lobby}
-      token={session.token}
-      savedName={session.name}
-    />
+    <LobbyContent key={slug} lobby={lobby} token={token} savedName={name} />
   );
 }
 
@@ -62,30 +55,37 @@ function LobbyContent({
 }) {
   const { game, players, me_id } = lobby;
   const { isOnline, canHost } = usePresence(game, token, me_id);
+  const rules = HOUSE_RULES.filter(({ key }) => game.house_rules.includes(key));
+  const isLobby = game.status === "LOBBY";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-6">
-      <Wordmark />
-      <div className="space-y-4">
-        <h1 className="text-5xl leading-none font-black first-letter:uppercase sm:text-6xl">
+    <div className="mx-auto max-w-lg space-y-7 px-5 pt-3 pb-36">
+      <div>
+        <BackLink />
+        <h1 className="mt-1 text-4xl font-bold first-letter:uppercase">
           {game.slug.replace(/-/g, " ")}
         </h1>
-        <p className="text-lg">
+        <p className="mt-2 text-muted">
           {game.target_score
-            ? `First to ${game.target_score} points wins.`
+            ? `First to ${game.target_score} points.`
             : "No finish line. The host decides when it's over."}
+          {rules.length > 0 &&
+            ` House rules: ${rules.map((rule) => rule.name).join(", ")}.`}
         </p>
-        <InviteLink game={game} />
       </div>
 
       {!me_id && <JoinForm game={game} token={token} savedName={savedName} />}
+      <InviteLink game={game} />
+      {me_id && isLobby && !game.house_rules.includes("godIsDead") && (
+        <FirstCzar game={game} players={players} token={token} meId={me_id} />
+      )}
 
       <LobbyPlayers
         game={game}
         players={players}
         token={token}
         meId={me_id}
-        canHost={canHost && game.status === "LOBBY"}
+        canHost={canHost && isLobby}
         isOnline={isOnline}
       />
 
@@ -93,7 +93,7 @@ function LobbyContent({
         <HostControls lobby={lobby} token={token} />
       ) : (
         me_id && (
-          <p className="text-lg font-bold">
+          <p className="font-bold">
             You're in. The game begins when the host starts it.
           </p>
         )

@@ -9,7 +9,7 @@ test.describe("Lobby", () => {
     const guest = await newPlayer(browser);
     await createGame(host, "Host");
     const code = await host
-      .getByText("Game code")
+      .locator("p", { hasText: "Game code" })
       .locator("strong")
       .innerText();
 

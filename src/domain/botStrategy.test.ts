@@ -105,9 +105,9 @@ describe("botStrategy", () => {
     const winner = chooseBotWinner({
       blackCardText: "My villain origin story began with ____.",
       candidates: [
-        { playerId: "player-a", cards: [{ id: "a", text: "A cozy hug." }] },
+        { id: "player-a", cards: [{ id: "a", text: "A cozy hug." }] },
         {
-          playerId: "player-b",
+          id: "player-b",
           cards: [{ id: "b", text: "A forbidden villain curse." }],
         },
       ],

@@ -1,10 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#f7a1c4"/>
-  <rect x="196" y="126" width="180" height="250" rx="26" fill="#fff" transform="rotate(12 286 251)"/>
-  <rect x="136" y="136" width="180" height="250" rx="26" fill="#000" transform="rotate(-8 226 261)"/>
-  <g fill="#fff" transform="rotate(-8 226 261)">
-    <rect x="162" y="170" width="112" height="18" rx="4"/>
-    <rect x="162" y="204" width="76" height="18" rx="4"/>
-    <rect x="162" y="262" width="128" height="10"/>
+  <title>Cards</title>
+  <rect width="512" height="512" fill="#000"/>
+  <g stroke="#000" stroke-width="10">
+    <rect x="166" y="130" width="180" height="250" rx="24" fill="#fff" transform="rotate(-24 256 420)"/>
+    <rect x="166" y="130" width="180" height="250" rx="24" fill="#fff" transform="rotate(24 256 420)"/>
+    <rect x="166" y="110" width="180" height="250" rx="24" fill="#fff"/>
+  </g>
+  <g fill="#000">
+    <rect x="192" y="146" width="112" height="16"/>
+    <rect x="192" y="178" width="128" height="16"/>
+    <rect x="192" y="210" width="72" height="16"/>
   </g>
 </svg>

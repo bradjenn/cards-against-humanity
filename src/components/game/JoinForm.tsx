@@ -21,7 +21,7 @@ export function JoinForm({
 
   return (
     <form
-      className="max-w-md space-y-4 rounded-2xl bg-white p-6"
+      className="space-y-4 rounded-2xl bg-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void run(async () => {
@@ -30,14 +30,14 @@ export function JoinForm({
         });
       }}
     >
-      <h2 className="text-2xl font-black">Join this game</h2>
+      <h2 className="text-2xl font-bold">Join this game</h2>
       {game.status === "IN_PROGRESS" && (
         <p>They've already started. You'll be dealt in straight away.</p>
       )}
       <label className="block space-y-1">
         <span className="font-bold">Your name</span>
         <input
-          className="input w-full"
+          className="input input-lg w-full"
           value={name}
           maxLength={30}
           autoComplete="nickname"
@@ -47,7 +47,7 @@ export function JoinForm({
       <ErrorNote>{error}</ErrorNote>
       <button
         type="submit"
-        className="btn btn-primary w-full"
+        className="btn btn-primary btn-lg btn-block"
         disabled={pending}
       >
         {pending ? "Joining…" : "Join game"}

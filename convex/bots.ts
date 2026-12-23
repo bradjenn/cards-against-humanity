@@ -15,6 +15,7 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
+  type QueryCtx,
 } from "./_generated/server";
 import { getRecentBotMemories } from "./botProfiles";
 import {
@@ -22,14 +23,19 @@ import {
   getCards,
   getHand,
   getLiveRound,
+  getMissingVoters,
+  type LiveRound,
   now,
   recordSubmission,
-  wakeBotJudge,
+  recordVote,
+  wakeBots,
 } from "./rounds";
 
 const AI_FALLBACK_AFTER_MS = 25_000;
 const VERDICT_DELAY_MS = 2500;
 export const DEFAULT_AI_CALL_LIMIT = 25;
+/** Across all games. Anyone can start a game, so this is what caps the bill. */
+const DEFAULT_AI_DAILY_LIMIT = 300;
 
 export function isAiAvailable() {
   return (
@@ -51,6 +57,17 @@ async function claimAiCall(ctx: MutationCtx, game: Doc<"games">) {
   ) {
     return false;
   }
+  const day = now().slice(0, 10);
+  const today = await ctx.db
+    .query("aiUsage")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .unique();
+  const calls = today?.calls ?? 0;
+  const limit = Number(process.env.AI_DAILY_LIMIT) || DEFAULT_AI_DAILY_LIMIT;
+  if (calls >= limit) return false;
+
+  if (today) await ctx.db.patch(today._id, { calls: calls + 1 });
+  else await ctx.db.insert("aiUsage", { day, calls: 1 });
   await ctx.db.patch(game._id, { aiCallsUsed: used + 1 });
   return true;
 }
@@ -106,13 +123,13 @@ export const judge = internalMutation({
   args: turnArgs,
   handler: async (ctx, { roundId, allowAi }) => {
     const live = await getLiveRound(ctx, roundId);
-    if (live?.judge.isBot !== true) return;
+    if (live?.judge?.isBot !== true) return;
 
     if (live.phase === "REVEALING_SUBMISSIONS") {
       await ctx.db.patch(roundId, {
         revealedCount: live.round.revealedCount + 1,
       });
-      await wakeBotJudge(ctx, roundId);
+      await wakeBots(ctx, roundId);
       return;
     }
     if (live.phase !== "PICKING_WINNER") return;
@@ -126,39 +143,62 @@ export const judge = internalMutation({
       return;
     }
 
-    const candidates = await Promise.all(
-      live.submissions.map(async (submission) => ({
-        playerId: submission.playerId,
-        cards: (await getCards(ctx, submission.cardIds)).map((card) => ({
-          id: card._id,
-          text: card.text,
-        })),
-      })),
-    );
-    const winnerId = chooseBotWinner({
-      blackCardText: live.blackCard.text,
-      candidates,
-      judgeId: live.judge._id,
-      personality: personalityOf(live.judge),
-      roundId,
-    }) as Id<"gamePlayers"> | null;
-    if (!winnerId) return;
+    const submissionId = await chooseFavourite(ctx, live, live.judge);
+    if (!submissionId) return;
 
     // Leaves the last card on screen for a moment before the verdict.
     await ctx.scheduler.runAfter(
       allowAi ? VERDICT_DELAY_MS : 0,
       internal.bots.applyVerdict,
-      { roundId, winningPlayerId: winnerId },
+      { roundId, submissionId },
     );
   },
 });
 
+async function chooseFavourite(
+  ctx: QueryCtx,
+  { round, blackCard, submissions }: LiveRound,
+  bot: Doc<"gamePlayers">,
+) {
+  const candidates = await Promise.all(
+    submissions
+      .filter((submission) => submission.playerId !== bot._id)
+      .map(async (submission) => ({
+        id: submission.id,
+        cards: (await getCards(ctx, submission.cardIds)).map((card) => ({
+          id: card._id,
+          text: card.text,
+        })),
+      })),
+  );
+  return chooseBotWinner({
+    blackCardText: blackCard.text,
+    candidates,
+    judgeId: bot._id,
+    personality: personalityOf(bot),
+    roundId: round._id,
+  }) as Id<"submissions"> | null;
+}
+
+/** A bot's vote when God Is Dead. Always free: AI is only for a bot Czar. */
+export const vote = internalMutation({
+  args: { roundId: v.id("rounds"), playerId: v.id("gamePlayers") },
+  handler: async (ctx, { roundId, playerId }) => {
+    const live = await getLiveRound(ctx, roundId);
+    if (live?.phase !== "PICKING_WINNER" || live.round.judgeId) return;
+    const missing = await getMissingVoters(ctx, live);
+    const bot = missing.find((player) => player._id === playerId);
+    const submissionId = bot && (await chooseFavourite(ctx, live, bot));
+    if (submissionId) await recordVote(ctx, roundId, bot, submissionId);
+  },
+});
+
 export const applyVerdict = internalMutation({
-  args: { roundId: v.id("rounds"), winningPlayerId: v.id("gamePlayers") },
-  handler: async (ctx, { roundId, winningPlayerId }) => {
+  args: { roundId: v.id("rounds"), submissionId: v.id("submissions") },
+  handler: async (ctx, { roundId, submissionId }) => {
     const live = await getLiveRound(ctx, roundId);
     if (live?.phase !== "PICKING_WINNER") return;
-    await completeWinner(ctx, roundId, winningPlayerId);
+    await completeWinner(ctx, roundId, submissionId);
   },
 });
 
@@ -191,12 +231,11 @@ type Persona = {
 
 type AiContext = {
   blackCard: { text: string; pick: number };
-  judge: Persona;
+  judge: Persona | null;
   bot: Persona | null;
   hand: { id: Id<"cards">; text: string }[];
   submissions: {
     id: Id<"submissions">;
-    playerId: Id<"gamePlayers">;
     cards: string[];
   }[];
 };
@@ -221,7 +260,7 @@ export const getAiContext = internalQuery({
 
     return {
       blackCard: { text: live.blackCard.text, pick: live.blackCard.pick },
-      judge: await persona(live.judge),
+      judge: live.judge && (await persona(live.judge)),
       bot: bot ? await persona(bot) : null,
       hand: bot
         ? (await getHand(ctx, bot)).map((card) => ({
@@ -232,7 +271,6 @@ export const getAiContext = internalQuery({
       submissions: await Promise.all(
         live.submissions.map(async (submission) => ({
           id: submission.id,
-          playerId: submission.playerId,
           cards: (await getCards(ctx, submission.cardIds)).map((c) => c.text),
         })),
       ),
@@ -297,7 +335,7 @@ export const aiSubmit = internalAction({
         ],
         {
           bot: context.bot,
-          judge: {
+          judge: context.judge && {
             name: context.judge.name,
             personality: context.judge.personality,
           },
@@ -351,10 +389,7 @@ export const aiJudge = internalAction({
         {
           judge: context.judge,
           blackCard: context.blackCard,
-          submissions: context.submissions.map(({ id, cards }) => ({
-            id,
-            cards,
-          })),
+          submissions: context.submissions,
         },
       );
 
@@ -379,7 +414,7 @@ export const aiJudge = internalAction({
 
       await ctx.runMutation(internal.bots.applyVerdict, {
         roundId,
-        winningPlayerId: winner.playerId,
+        submissionId: winner.id,
       });
     } catch (err) {
       console.error("AI judge failed, using the built-in judge", err);

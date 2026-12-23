@@ -7,22 +7,22 @@ export type RoundPhase =
 export function getRoundPhase({
   hasWinner,
   revealedCount,
-  submissionCount,
-  expectedSubmissions,
+  answerCount,
+  isWaiting,
 }: {
   hasWinner: boolean;
   revealedCount: number;
-  submissionCount: number;
-  expectedSubmissions: number;
+  /** Answers on the table. Someone who gambles has two. */
+  answerCount: number;
+  /** Whether anyone still has to play. */
+  isWaiting: boolean;
 }): RoundPhase {
   if (hasWinner) return "ROUND_COMPLETE";
 
   // Once a card is face up, late joiners sit the round out.
-  if (revealedCount === 0 && submissionCount < expectedSubmissions) {
-    return "WAITING_FOR_SUBMISSIONS";
-  }
+  if (revealedCount === 0 && isWaiting) return "WAITING_FOR_SUBMISSIONS";
 
-  return revealedCount < submissionCount
+  return revealedCount < answerCount
     ? "REVEALING_SUBMISSIONS"
     : "PICKING_WINNER";
 }

@@ -5,11 +5,13 @@ import { resolve } from "node:path";
 const DEFAULT_BATCH_SIZE = 500;
 
 const jsonPath = process.argv[2];
-const batchSize = Number(process.argv[3] ?? DEFAULT_BATCH_SIZE);
+// For packs imported before the official flag existed; skips the slow part.
+const onlyMarkOfficial = process.argv[3] === "--official-only";
+const batchSize = Number(process.argv[3]) || DEFAULT_BATCH_SIZE;
 
 if (!jsonPath) {
   console.error(
-    "Usage: node scripts/import-cards-to-convex.mjs <cards-json-path> [batch-size]",
+    "Usage: node scripts/import-cards-to-convex.mjs <cards-json-path> [batch-size | --official-only]",
   );
   process.exit(1);
 }
@@ -26,9 +28,11 @@ let inserted = 0;
 let skipped = 0;
 let total = 0;
 
-console.log(`Importing ${packs.length} packs from ${sourcePath}`);
+if (!onlyMarkOfficial) {
+  console.log(`Importing ${packs.length} packs from ${sourcePath}`);
+}
 
-for (const [packIndex, pack] of packs.entries()) {
+for (const [packIndex, pack] of onlyMarkOfficial ? [] : packs.entries()) {
   const packName = String(pack.name ?? `Pack ${packIndex + 1}`);
   const cards = [
     ...normalizeCards(pack.white, "WHITE"),
@@ -54,6 +58,10 @@ for (const [packIndex, pack] of packs.entries()) {
   );
 }
 
+convexRun("seed:setOfficialPacks", {
+  names: packs.filter((pack) => pack.official).map((pack) => String(pack.name)),
+});
+
 console.log(
   JSON.stringify({ packs: packs.length, total, inserted, skipped }, null, 2),
 );
@@ -76,5 +84,5 @@ function convexRun(name, args) {
     ["convex", "run", name, JSON.stringify(args)],
     { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
   );
-  return JSON.parse(output);
+  return JSON.parse(output || "null");
 }

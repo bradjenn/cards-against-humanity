@@ -1,8 +1,9 @@
 // Shared round transitions. Every way a round can move forward (a human
 // mutation, a scheduled bot, an AI verdict) goes through these helpers.
 import { ConvexError } from "convex/values";
+import { shuffle } from "../src/domain/deck";
 import { getRoundPhase, type RoundPhase } from "../src/domain/roundPhase";
-import { HAND_SIZE } from "../src/domain/rules";
+import { HAND_SIZE, type HouseRule } from "../src/domain/rules";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -12,6 +13,10 @@ const BOT_REVEAL_DELAY_MS = 1800;
 
 export function now() {
   return new Date().toISOString();
+}
+
+export function hasRule(game: Doc<"games">, rule: HouseRule) {
+  return game.houseRules?.includes(rule) ?? false;
 }
 
 /** Players currently at the table, in seating order. */
@@ -41,6 +46,7 @@ export type SubmissionGroup = {
   id: Id<"submissions">;
   playerId: Id<"gamePlayers">;
   cardIds: Id<"cards">[];
+  isBet: boolean;
 };
 
 export async function getSubmissionGroups(
@@ -52,15 +58,18 @@ export async function getSubmissionGroups(
     .withIndex("by_round", (q) => q.eq("roundId", roundId))
     .collect();
 
-  const groups = new Map<Id<"gamePlayers">, SubmissionGroup>();
+  const groups = new Map<string, SubmissionGroup>();
   for (const row of rows) {
-    const group = groups.get(row.playerId);
+    const isBet = row.bet === true;
+    const key = `${row.playerId}:${isBet}`;
+    const group = groups.get(key);
     if (group) group.cardIds.push(row.cardId);
     else
-      groups.set(row.playerId, {
+      groups.set(key, {
         id: row._id,
         playerId: row.playerId,
         cardIds: [row.cardId],
+        isBet,
       });
   }
   // Ids are random, so this order is stable but doesn't show who was fastest.
@@ -90,15 +99,20 @@ export async function getHand(ctx: QueryCtx, player: Doc<"gamePlayers">) {
 export function phaseOf(
   round: Doc<"rounds">,
   players: Doc<"gamePlayers">[],
-  submissionCount: number,
+  submissions: SubmissionGroup[],
 ): RoundPhase {
+  const played = new Set(submissions.map((entry) => entry.playerId));
   return getRoundPhase({
     hasWinner: round.winningPlayerId !== null,
     revealedCount: round.revealedCount,
-    submissionCount,
-    expectedSubmissions: players.filter((p) => p._id !== round.judgeId).length,
+    answerCount: submissions.length,
+    isWaiting: players.some(
+      (p) => !p.isRando && p._id !== round.judgeId && !played.has(p._id),
+    ),
   });
 }
+
+export type LiveRound = NonNullable<Awaited<ReturnType<typeof getLiveRound>>>;
 
 /** The round plus everything needed to act on it, or null if it's over. */
 export async function getLiveRound(ctx: QueryCtx, roundId: Id<"rounds">) {
@@ -106,8 +120,7 @@ export async function getLiveRound(ctx: QueryCtx, roundId: Id<"rounds">) {
   if (!round) return null;
   const game = await ctx.db.get(round.gameId);
   if (
-    !game ||
-    game.status !== "IN_PROGRESS" ||
+    game?.status !== "IN_PROGRESS" ||
     game.roundNumber !== round.roundNumber
   ) {
     return null;
@@ -116,11 +129,11 @@ export async function getLiveRound(ctx: QueryCtx, roundId: Id<"rounds">) {
     getActivePlayers(ctx, game._id),
     getSubmissionGroups(ctx, roundId),
     ctx.db.get(round.blackCardId),
-    ctx.db.get(round.judgeId),
+    round.judgeId && ctx.db.get(round.judgeId),
   ]);
-  if (!blackCard || !judge) return null;
+  if (!blackCard) return null;
 
-  const phase = phaseOf(round, players, submissions.length);
+  const phase = phaseOf(round, players, submissions);
   return { round, game, players, submissions, blackCard, judge, phase };
 }
 
@@ -135,13 +148,14 @@ export async function getDeck(ctx: QueryCtx, gameId: Id<"games">) {
   return deck;
 }
 
-/** Tops a hand up to HAND_SIZE and returns what's left of the deck. */
+/** Tops a hand up and returns what's left of the deck. */
 export async function dealHand(
   ctx: MutationCtx,
   player: Doc<"gamePlayers">,
   whiteDeck: Id<"cards">[],
+  size = HAND_SIZE,
 ) {
-  const need = Math.max(HAND_SIZE - (await getHandRows(ctx, player)).length, 0);
+  const need = Math.max(size - (await getHandRows(ctx, player)).length, 0);
   for (const cardId of whiteDeck.slice(0, need)) {
     await ctx.db.insert("playerHands", {
       gameId: player.gameId,
@@ -157,13 +171,14 @@ export async function recordSubmission(
   roundId: Id<"rounds">,
   player: Doc<"gamePlayers">,
   cardIds: Id<"cards">[],
+  gamble = false,
 ) {
   const live = await getLiveRound(ctx, roundId);
   if (!live || live.round.gameId !== player.gameId) {
     throw new ConvexError("This round is over");
   }
   if (live.round.judgeId === player._id) {
-    throw new ConvexError("The judge doesn't play a card");
+    throw new ConvexError("The Card Czar doesn't play a card");
   }
   if (live.submissions.some((entry) => entry.playerId === player._id)) {
     throw new ConvexError("You've already played this round");
@@ -172,8 +187,17 @@ export async function recordSubmission(
     throw new ConvexError("Judging has started. You're in from next round");
   }
   const { pick } = live.blackCard;
-  if (cardIds.length !== pick || new Set(cardIds).size !== pick) {
-    throw new ConvexError(`Pick ${pick} different card${pick > 1 ? "s" : ""}`);
+  if (gamble && pick !== 1) {
+    throw new ConvexError("You can only gamble when the card says Pick 1");
+  }
+  if (gamble && player.score < 1) {
+    throw new ConvexError("You need a point to gamble with");
+  }
+  const count = gamble ? 2 : pick;
+  if (cardIds.length !== count || new Set(cardIds).size !== count) {
+    throw new ConvexError(
+      `Pick ${count} different card${count > 1 ? "s" : ""}`,
+    );
   }
   const hand = new Set(
     (await getHandRows(ctx, player)).map((row) => row.cardId),
@@ -182,22 +206,97 @@ export async function recordSubmission(
     throw new ConvexError("That card isn't in your hand");
   }
 
-  for (const cardId of cardIds) {
+  for (const [index, cardId] of cardIds.entries()) {
     await ctx.db.insert("submissions", {
       roundId,
       playerId: player._id,
       cardId,
+      ...(gamble && index === 1 && { bet: true }),
       createdAt: now(),
     });
   }
-  await wakeBotJudge(ctx, roundId);
+  // The stake leaves now. The winner collects it, or a void round returns it.
+  if (gamble) await ctx.db.patch(player._id, { score: player.score - 1 });
+  await wakeBots(ctx, roundId);
 }
 
-/** Starts a bot judge once everyone's in. Safe to call at any time. */
-export async function wakeBotJudge(ctx: MutationCtx, roundId: Id<"rounds">) {
+/** Players who still owe a vote, and have an answer that isn't their own. */
+export async function getMissingVoters(
+  ctx: QueryCtx,
+  { round, players, submissions }: LiveRound,
+) {
+  const voted = new Set(
+    (await getVotes(ctx, round._id)).map((vote) => vote.playerId),
+  );
+  return players.filter(
+    (p) =>
+      !p.isRando &&
+      !voted.has(p._id) &&
+      submissions.some((entry) => entry.playerId !== p._id),
+  );
+}
+
+export async function getVotes(ctx: QueryCtx, roundId: Id<"rounds">) {
+  return await ctx.db
+    .query("votes")
+    .withIndex("by_round", (q) => q.eq("roundId", roundId))
+    .collect();
+}
+
+export async function recordVote(
+  ctx: MutationCtx,
+  roundId: Id<"rounds">,
+  player: Doc<"gamePlayers">,
+  submissionId: Id<"submissions">,
+) {
   const live = await getLiveRound(ctx, roundId);
+  if (live?.phase !== "PICKING_WINNER" || live.round.judgeId) {
+    throw new ConvexError("This round isn't ready for votes");
+  }
+  const choice = live.submissions.find((entry) => entry.id === submissionId);
+  if (!choice) throw new ConvexError("That answer isn't in this round");
+  if (choice.playerId === player._id) {
+    throw new ConvexError("You can't vote for yourself");
+  }
+  const votes = await getVotes(ctx, roundId);
+  if (votes.some((vote) => vote.playerId === player._id)) {
+    throw new ConvexError("You've already voted");
+  }
+  await ctx.db.insert("votes", { roundId, playerId: player._id, submissionId });
+  await countVotes(ctx, roundId);
+}
+
+/** Settles a vote once everyone's is in. Safe to call at any time. */
+export async function countVotes(ctx: MutationCtx, roundId: Id<"rounds">) {
+  const live = await getLiveRound(ctx, roundId);
+  if (live?.phase !== "PICKING_WINNER" || live.round.judgeId) return;
+  if ((await getMissingVoters(ctx, live)).length > 0) return;
+
+  const votes = await getVotes(ctx, roundId);
+  const tally = live.submissions.map((entry) => ({
+    id: entry.id,
+    count: votes.filter((vote) => vote.submissionId === entry.id).length,
+  }));
+  const most = Math.max(...tally.map((entry) => entry.count));
+  const [winner] = shuffle(tally.filter((entry) => entry.count === most));
+  await completeWinner(ctx, roundId, winner.id);
+}
+
+/** Starts a bot Czar, or the bots' votes, once it's time. Always safe to call. */
+export async function wakeBots(ctx: MutationCtx, roundId: Id<"rounds">) {
+  const live = await getLiveRound(ctx, roundId);
+  if (live && !live.round.judgeId && live.phase === "PICKING_WINNER") {
+    const bots = (await getMissingVoters(ctx, live)).filter((p) => p.isBot);
+    for (const [index, bot] of bots.entries()) {
+      await ctx.scheduler.runAfter(1500 + index * 900, internal.bots.vote, {
+        roundId,
+        playerId: bot._id,
+      });
+    }
+    return;
+  }
   if (
-    live?.judge.isBot === true &&
+    live?.judge?.isBot === true &&
     (live.phase === "REVEALING_SUBMISSIONS" || live.phase === "PICKING_WINNER")
   ) {
     await ctx.scheduler.runAfter(BOT_REVEAL_DELAY_MS, internal.bots.judge, {
@@ -235,23 +334,27 @@ async function incrementCardStat(
 export async function completeWinner(
   ctx: MutationCtx,
   roundId: Id<"rounds">,
-  winningPlayerId: Id<"gamePlayers">,
+  submissionId: Id<"submissions">,
 ) {
   const live = await getLiveRound(ctx, roundId);
   if (live?.phase !== "PICKING_WINNER") {
     throw new ConvexError("This round isn't ready for a verdict");
   }
   const { round, submissions, blackCard, judge } = live;
-  const winner = await ctx.db.get(winningPlayerId);
-  if (!winner || !submissions.some((s) => s.playerId === winningPlayerId)) {
-    throw new ConvexError("The winner has to be someone who played");
-  }
+  const winning = submissions.find((entry) => entry.id === submissionId);
+  const winner = winning && (await ctx.db.get(winning.playerId));
+  if (!winner) throw new ConvexError("That answer isn't in this round");
 
-  await ctx.db.patch(roundId, { winningPlayerId });
-  await ctx.db.patch(winningPlayerId, { score: winner.score + 1 });
+  await ctx.db.patch(roundId, {
+    winningPlayerId: winner._id,
+    winningSubmissionId: submissionId,
+  });
+  // One for the round, plus every point that was gambled on it.
+  const stakes = submissions.filter((entry) => entry.isBet).length;
+  await ctx.db.patch(winner._id, { score: winner.score + 1 + stakes });
 
   for (const submission of submissions) {
-    const didWin = submission.playerId === winningPlayerId;
+    const didWin = submission.id === submissionId;
     for (const cardId of submission.cardIds) {
       await incrementCardStat(ctx, cardId, didWin);
     }
@@ -274,14 +377,15 @@ export async function completeWinner(
     });
   }
 
-  if (judge.botProfileId) {
+  if (judge?.botProfileId) {
+    const cards = await getCards(ctx, winning.cardIds);
     await incrementBotProfileStats(ctx, judge.botProfileId, { judgeRounds: 1 });
     await addBotProfileMemory(ctx, {
       botProfileId: judge.botProfileId,
       gameId: round.gameId,
       roundId,
       kind: "judged_round",
-      text: `Judged "${blackCard.text}" and picked ${winner.name}.`,
+      text: `Judged "${blackCard.text}" and picked ${cards.map((card) => card.text).join(" / ")}.`,
     });
   }
 }
@@ -298,14 +402,15 @@ export async function finishGame(ctx: MutationCtx, gameId: Id<"games">) {
  */
 export async function startNextRound(ctx: MutationCtx, game: Doc<"games">) {
   const players = await getActivePlayers(ctx, game._id);
+  // Rando is at the table, but nobody deals to him or asks him anything.
+  const seats = players.filter((player) => !player.isRando);
   const deck = await getDeck(ctx, game._id);
   const previous = await getRound(ctx, game._id, game.roundNumber);
   let white = deck.white;
 
+  const answers = previous ? await getSubmissionGroups(ctx, previous._id) : [];
   if (previous?.winningPlayerId) {
-    const played = new Set(
-      (await getSubmissionGroups(ctx, previous._id)).flatMap((s) => s.cardIds),
-    );
+    const played = new Set(answers.flatMap((answer) => answer.cardIds));
     const hands = await ctx.db
       .query("playerHands")
       .withIndex("by_game", (q) => q.eq("gameId", game._id))
@@ -314,28 +419,56 @@ export async function startNextRound(ctx: MutationCtx, game: Doc<"games">) {
       if (played.has(row.cardId)) await ctx.db.delete(row._id);
     }
     // Played cards go to the bottom, so a small pack never runs dry.
-    white = [...white, ...played];
+    // A set, because someone who left mid-round already returned theirs.
+    white = [...new Set([...white, ...played])];
+  } else {
+    for (const answer of answers) {
+      const player = await ctx.db.get(answer.playerId);
+      if (player?.isRando) white = [...white, ...answer.cardIds];
+      if (player && answer.isBet) {
+        await ctx.db.patch(player._id, { score: player.score + 1 });
+      }
+    }
   }
 
-  const [blackCardId, ...black] = deck.black;
+  let [blackCardId, ...black] = deck.black;
+  let finale = game.finale;
   const topScore = Math.max(0, ...players.map((player) => player.score));
-  if (
+  const isEnding =
     !blackCardId ||
-    players.length < 2 ||
-    (game.targetScore && topScore >= game.targetScore)
-  ) {
+    finale === "next" ||
+    finale === "playing" ||
+    (game.targetScore && topScore >= game.targetScore);
+  if (isEnding) {
+    // The haiku gets one full round, even if its Czar walks out halfway.
+    const isHaikuDone = finale === "playing" && previous?.winningPlayerId;
+    if (!deck.finale || !finale || isHaikuDone) {
+      await finishGame(ctx, game._id);
+      return;
+    }
+    blackCardId = deck.finale;
+    black = deck.black;
+    finale = "playing";
+  }
+  const blackCard = await ctx.db.get(blackCardId);
+  if (!blackCard || seats.length < 2) {
     await finishGame(ctx, game._id);
     return;
   }
 
-  for (const player of players) white = await dealHand(ctx, player, white);
-  await ctx.db.patch(deck._id, { white, black });
+  // Next seat round the table, even if the last Czar has since left.
+  const lastJudge = previous?.judgeId && (await ctx.db.get(previous.judgeId));
+  const judge = hasRule(game, "godIsDead")
+    ? null
+    : ((lastJudge
+        ? seats.find((p) => p._creationTime > lastJudge._creationTime)
+        : seats.find((p) => p._id === game.firstCzarId)) ?? seats[0]);
 
-  // Next seat round the table, even if the last judge has since left.
-  const lastJudge = previous && (await ctx.db.get(previous.judgeId));
-  const judge =
-    players.find((p) => p._creationTime > (lastJudge?._creationTime ?? 0)) ??
-    players[0];
+  const isPackingHeat = hasRule(game, "packingHeat") && blackCard.pick === 2;
+  for (const player of seats) {
+    const extra = isPackingHeat && player._id !== judge?._id ? 1 : 0;
+    white = await dealHand(ctx, player, white, HAND_SIZE + extra);
+  }
 
   const roundNumber = game.roundNumber + 1;
   const roundId = await ctx.db.insert("rounds", {
@@ -343,14 +476,28 @@ export async function startNextRound(ctx: MutationCtx, game: Doc<"games">) {
     roundNumber,
     blackCardId,
     revealedCount: 0,
-    judgeId: judge._id,
+    judgeId: judge?._id ?? null,
     winningPlayerId: null,
     createdAt: now(),
   });
-  await ctx.db.patch(game._id, { status: "IN_PROGRESS", roundNumber });
+  await ctx.db.patch(game._id, { status: "IN_PROGRESS", roundNumber, finale });
+
+  const rando = players.find((player) => player.isRando);
+  if (rando && white.length >= blackCard.pick) {
+    for (const cardId of white.slice(0, blackCard.pick)) {
+      await ctx.db.insert("submissions", {
+        roundId,
+        playerId: rando._id,
+        cardId,
+        createdAt: now(),
+      });
+    }
+    white = white.slice(blackCard.pick);
+  }
+  await ctx.db.patch(deck._id, { white, black });
 
   // Staggered, so bots feel like people deciding rather than all at once.
-  const bots = players.filter((p) => p.isBot && p._id !== judge._id);
+  const bots = seats.filter((p) => p.isBot && p._id !== judge?._id);
   for (const [index, bot] of bots.entries()) {
     await ctx.scheduler.runAfter(
       2000 + index * 1200 + Math.random() * 1500,

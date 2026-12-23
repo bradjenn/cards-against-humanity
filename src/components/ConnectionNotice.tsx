@@ -21,7 +21,7 @@ export function ConnectionNotice() {
   return (
     <p
       role="alert"
-      className="fixed inset-x-0 top-0 z-40 bg-black px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 text-center font-bold text-white"
+      className="fixed inset-x-0 top-0 z-[300] bg-white px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 text-center font-bold text-black"
     >
       No connection. Trying again…
     </p>

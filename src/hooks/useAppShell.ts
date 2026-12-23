@@ -1,21 +1,4 @@
 import { useEffect } from "react";
-import { TABLE_COLOR } from "@/lib/theme";
-
-const JUDGE_COLOR = "#ffcb2e";
-
-/** Matches the status bar and overscroll area to the table's colour. */
-export function useJudgeTheme(isJudge: boolean) {
-  useEffect(() => {
-    if (!isJudge) return;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    document.documentElement.dataset.judge = "";
-    meta?.setAttribute("content", JUDGE_COLOR);
-    return () => {
-      delete document.documentElement.dataset.judge;
-      meta?.setAttribute("content", TABLE_COLOR);
-    };
-  }, [isJudge]);
-}
 
 /** Keeps the screen on, since most of a round is waiting for other people. */
 export function useWakeLock() {

@@ -27,7 +27,8 @@ export function WinnerBanner() {
       particleCount: 250,
       spread: 100,
       origin: { y: 0.6 },
-      zIndex: 60,
+      zIndex: 260,
+      colors: ["#ffffff", "#d4d4d4", "#737373"],
       disableForReducedMotion: true,
     });
     const timer = window.setTimeout(() => setOpen(false), 4500);
@@ -41,10 +42,10 @@ export function WinnerBanner() {
       type="button"
       aria-label="You won this round. Close"
       onClick={() => setOpen(false)}
-      className="fixed inset-0 z-50 grid cursor-pointer place-items-center bg-black/70 p-4"
+      className="fixed inset-0 z-[250] grid cursor-pointer place-items-center bg-black/80 p-4"
     >
-      <span className="block w-full max-w-sm -rotate-2 space-y-4 rounded-2xl bg-white p-6 text-left">
-        <span className="block text-4xl leading-none font-black">
+      <span className="block w-full max-w-sm -rotate-2 space-y-4 rounded-2xl bg-white p-6 text-left text-black">
+        <span className="block text-4xl leading-none font-bold">
           You won this round
         </span>
         {gif && (

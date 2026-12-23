@@ -7,7 +7,6 @@ test.describe("New game", () => {
     await page.goto("/");
     await page.getByRole("link", { name: "Start a new game" }).click();
     await page.getByLabel("Your name").fill("Test Player");
-    await page.getByRole("checkbox").first().check();
     await page.getByRole("button", { name: "Create game" }).click();
     await expect(page.getByText("Test Player")).toBeVisible();
 
@@ -30,11 +29,12 @@ test.describe("New game", () => {
   test("selects and clears every pack", async ({ page }) => {
     await page.goto("/new-game");
     await expect(page.getByRole("checkbox").first()).toBeVisible();
-    const total = await page.getByRole("checkbox").count();
-    const checked = page.getByRole("checkbox", { checked: true });
-    await page.getByRole("button", { name: /^select all/i }).click();
+    const group = page.locator("fieldset").last();
+    const total = await group.getByRole("checkbox").count();
+    const checked = group.getByRole("checkbox", { checked: true });
+    await group.getByRole("button", { name: /^select all/i }).click();
     await expect(checked).toHaveCount(total);
-    await page.getByRole("button", { name: /^clear all/i }).click();
+    await group.getByRole("button", { name: /^clear all/i }).click();
     await expect(checked).toHaveCount(0);
   });
 });

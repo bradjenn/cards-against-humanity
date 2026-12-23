@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useConvex, useQuery } from "convex/react";
 import { useState } from "react";
-import { BlackCard, whiteCardClass } from "@/components/cards";
+import { Fan } from "@/components/Fan";
 import { ErrorNote } from "@/components/Notice";
 import { useRun } from "@/hooks/useRun";
 import { useSession } from "@/hooks/useSession";
@@ -12,98 +12,87 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const session = useSession();
-  const stats = useQuery(
-    api.stats.getHomeStats,
-    session ? { playerName: session.name || null } : "skip",
-  );
-  const favourite = stats?.topCards[0]?.text;
+  const { name } = useSession();
+  const stats = useQuery(api.stats.getHomeStats, { playerName: name || null });
 
   return (
-    <div className="mx-auto max-w-6xl space-y-16 px-4 py-8 sm:py-14">
-      <main className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
-        <div className="space-y-8">
-          <h1 className="text-6xl leading-[0.88] font-black sm:text-8xl">
-            Cards Against Humanity
-          </h1>
-          <p className="max-w-md text-xl">
-            The party game for horrible people. Everyone plays from their own
-            phone, and bots fill the empty seats.
-          </p>
-          <div className="flex flex-wrap items-start gap-3">
-            <Link to="/new-game" className="btn btn-primary btn-lg">
-              Start a new game
-            </Link>
-            <JoinByCode />
-          </div>
+    <div className="mx-auto max-w-lg space-y-12 pb-safe">
+      <main className="flex min-h-[calc(100dvh-env(safe-area-inset-top))] flex-col gap-6 px-5 pt-10 pb-8">
+        <h1 className="text-[min(18vw,5.5rem)] leading-[0.92] font-bold">
+          Cards
+          <br />
+          Against
+          <br />
+          Humanity
+        </h1>
+        <p className="text-lg text-muted">
+          A party game for horrible people. Everyone gets in a room, and your
+          phone is your hand of cards.
+        </p>
+        <div className="mt-auto space-y-3">
+          <Link to="/new-game" className="btn btn-primary btn-lg btn-block">
+            Start a new game
+          </Link>
+          <JoinByCode />
         </div>
-
-        <BlackCard
-          text="Nothing ruins a dinner party like _."
-          answers={[favourite ?? "Reading the rules out loud."]}
-          className="min-h-80 -rotate-2 p-8 text-3xl leading-tight sm:min-h-96 sm:text-4xl sm:leading-tight"
-        />
       </main>
 
       {stats?.me && (
-        <p className="max-w-2xl text-2xl leading-snug font-bold">
+        <p className="px-5 text-2xl leading-snug font-bold">
           {stats.me.name}, you've won {stats.me.totalScore}{" "}
-          {stats.me.totalScore === 1 ? "round" : "rounds"} in{" "}
+          {stats.me.totalScore === 1 ? "point" : "points"} in{" "}
           {stats.me.gamesPlayed} {stats.me.gamesPlayed === 1 ? "game" : "games"}
-          . That puts you at number {stats.me.rank}.
+          . That makes you number {stats.me.rank}.
         </p>
       )}
 
       {stats && stats.topCards.length > 0 && (
-        <section className="space-y-4">
-          <h2 className="text-3xl font-black">Cards that keep winning</h2>
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-            {stats.topCards.map((card) => (
-              <li
-                key={card.id}
-                className={`${whiteCardClass(card.text)} flex min-h-44 flex-col justify-between gap-4`}
-              >
-                {card.text}
-                <span className="text-sm font-medium">
-                  Won {card.timesWon} of {card.timesPlayed}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <section className="space-y-4 overflow-hidden">
+          <h2 className="px-5 text-2xl font-bold">Cards that keep winning</h2>
+          <Fan
+            label="Cards that keep winning"
+            cards={stats.topCards.map((card) => ({
+              key: card.id,
+              texts: [card.text],
+              label: card.text,
+              badge: `${card.timesWon} ${card.timesWon === 1 ? "win" : "wins"}`,
+            }))}
+          />
         </section>
       )}
 
       {stats && stats.topPlayers.length > 0 && (
-        <div className="grid gap-10 md:grid-cols-2">
-          <Ranking
-            title="Funniest people"
-            rows={stats.topPlayers.map((player) => ({
-              id: player.name,
-              name: player.name,
-              detail: `${player.gamesPlayed} ${player.gamesPlayed === 1 ? "game" : "games"}`,
-              score: player.totalScore,
-            }))}
-          />
-          {stats.topBots.length > 0 && (
-            <Ranking
-              title="Funniest bots"
-              rows={stats.topBots.map((bot) => ({
-                id: bot.id,
-                name: bot.name,
-                detail: `${bot.personality}, wins ${Math.round((bot.wins / bot.submissions) * 100)}%`,
-                score: bot.wins,
-              }))}
-            />
-          )}
-        </div>
+        <Ranking
+          title="Funniest people"
+          rows={stats.topPlayers.map((player) => ({
+            id: player.name,
+            name: player.name,
+            detail: `${player.gamesPlayed} ${player.gamesPlayed === 1 ? "game" : "games"}`,
+            score: player.totalScore,
+          }))}
+        />
       )}
-
-      {stats && stats.totalGames > 0 && (
-        <p>
-          {stats.totalRounds.toLocaleString()} rounds played over{" "}
-          {stats.totalGames.toLocaleString()} games so far.
-        </p>
+      {stats && stats.topBots.length > 0 && (
+        <Ranking
+          title="Funniest bots"
+          rows={stats.topBots.map((bot) => ({
+            id: bot.id,
+            name: bot.name,
+            detail: `${bot.personality}, wins ${Math.round((bot.wins / bot.submissions) * 100)}%`,
+            score: bot.wins,
+          }))}
+        />
       )}
+      <p className="px-5 text-sm text-muted">
+        Card text by Cards Against Humanity, used under{" "}
+        <a
+          className="underline"
+          href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+        >
+          CC BY-NC-SA 4.0
+        </a>
+        . An unofficial fan project, not made or endorsed by them.
+      </p>
     </div>
   );
 }
@@ -127,20 +116,21 @@ function JoinByCode() {
         });
       }}
     >
-      <div className="join">
+      <div className="flex gap-2">
         <input
-          className="input input-lg join-item w-40 uppercase placeholder:normal-case"
+          className="input input-lg min-w-0 flex-1 uppercase placeholder:normal-case"
           aria-label="Game code"
           placeholder="Game code"
           value={code}
           maxLength={6}
           required
           autoComplete="off"
+          autoCapitalize="characters"
           onChange={(event) => setCode(event.target.value)}
         />
         <button
           type="submit"
-          className="btn btn-lg join-item border-black bg-white"
+          className="btn btn-secondary btn-lg"
           disabled={pending}
         >
           Join
@@ -161,16 +151,16 @@ function Ranking({
   rows: { id: string; name: string; detail: string; score: number }[];
 }) {
   return (
-    <section className="space-y-3">
-      <h2 className="text-3xl font-black">{title}</h2>
-      <ol className="divide-y-2 divide-black border-y-2 border-black">
+    <section className="space-y-3 px-5">
+      <h2 className="text-2xl font-bold">{title}</h2>
+      <ol className="divide-y divide-white/15 rounded-2xl bg-surface">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-baseline gap-4 py-3">
-            <span className="w-10 text-2xl font-black tabular-nums">
+          <li key={row.id} className="flex items-baseline gap-3 px-4 py-3">
+            <span className="w-9 text-xl font-bold tabular-nums">
               {row.score}
             </span>
-            <span className="flex-1 text-lg font-bold">{row.name}</span>
-            <span className="text-sm">{row.detail}</span>
+            <span className="flex-1 font-bold">{row.name}</span>
+            <span className="text-sm text-muted">{row.detail}</span>
           </li>
         ))}
       </ol>

@@ -21,9 +21,21 @@ const botMemoryKind = v.union(
   v.literal("judged_round"),
 );
 
+/** Same keys as HOUSE_RULES in src/domain/rules.ts. */
+export const houseRule = v.union(
+  v.literal("happyEnding"),
+  v.literal("neverHaveIEver"),
+  v.literal("rebooting"),
+  v.literal("packingHeat"),
+  v.literal("rando"),
+  v.literal("godIsDead"),
+);
+
 export default defineSchema({
   packs: defineTable({
     name: v.string(),
+    /** Printed by Cards Against Humanity, rather than made by fans. */
+    official: v.optional(v.boolean()),
     whiteCardCount: v.optional(v.number()),
     blackCardCount: v.optional(v.number()),
   }).index("by_name", ["name"]),
@@ -47,6 +59,15 @@ export default defineSchema({
     status: gameStatus,
     createdBy: v.union(v.id("gamePlayers"), v.null()),
     joinCode: v.string(),
+    houseRules: v.optional(v.array(houseRule)),
+    /** Whoever says they pooped most recently. Judges the first round. */
+    firstCzarId: v.optional(v.id("gamePlayers")),
+    /** The haiku round. Missing when there's no haiku card to end on. */
+    finale: v.optional(
+      v.union(v.literal("ready"), v.literal("next"), v.literal("playing")),
+    ),
+    /** The rematch, once someone asks for one. */
+    nextSlug: v.optional(v.string()),
     aiJudgingEnabled: v.optional(v.boolean()),
     aiCallLimit: v.optional(v.number()),
     aiCallsUsed: v.optional(v.number()),
@@ -63,6 +84,8 @@ export default defineSchema({
     gameId: v.id("games"),
     white: v.array(v.id("cards")),
     black: v.array(v.id("cards")),
+    /** "Make a haiku", kept back for the last round. */
+    finale: v.optional(v.id("cards")),
   }).index("by_game", ["gameId"]),
 
   gamePlayers: defineTable({
@@ -75,6 +98,8 @@ export default defineSchema({
     removed: v.optional(v.boolean()),
     isConnected: v.optional(v.boolean()), // Legacy, replaced by `presence`.
     isBot: v.optional(v.boolean()),
+    /** Rando Cardrissian: has no hand, never judges, never votes. */
+    isRando: v.optional(v.boolean()),
     botPersonality: v.optional(botPersonality),
     botAiMode: v.optional(botAiMode),
     botProfileId: v.optional(v.id("botProfiles")),
@@ -100,8 +125,10 @@ export default defineSchema({
     roundNumber: v.number(),
     blackCardId: v.id("cards"),
     revealedCount: v.number(),
-    judgeId: v.id("gamePlayers"),
+    /** The Card Czar. Null when God Is Dead and the table votes. */
+    judgeId: v.union(v.id("gamePlayers"), v.null()),
     winningPlayerId: v.union(v.id("gamePlayers"), v.null()),
+    winningSubmissionId: v.optional(v.id("submissions")),
     createdAt: v.string(),
   })
     .index("by_game", ["gameId"])
@@ -120,10 +147,30 @@ export default defineSchema({
     roundId: v.id("rounds"),
     playerId: v.id("gamePlayers"),
     cardId: v.id("cards"),
+    /** The second card of a gamble. It cost a point and stands on its own. */
+    bet: v.optional(v.boolean()),
     createdAt: v.string(),
   })
     .index("by_round", ["roundId"])
     .index("by_round_player", ["roundId", "playerId"]),
+
+  votes: defineTable({
+    roundId: v.id("rounds"),
+    playerId: v.id("gamePlayers"),
+    submissionId: v.id("submissions"),
+  }).index("by_round", ["roundId"]),
+
+  /** Things the whole table should hear about, like a confession. */
+  announcements: defineTable({
+    gameId: v.id("games"),
+    text: v.string(),
+  }).index("by_game", ["gameId"]),
+
+  /** AI calls per UTC day, across every game. */
+  aiUsage: defineTable({
+    day: v.string(),
+    calls: v.number(),
+  }).index("by_day", ["day"]),
 
   cardStats: defineTable({
     cardId: v.id("cards"),

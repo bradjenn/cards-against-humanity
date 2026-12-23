@@ -267,3 +267,14 @@ export const refreshPackCardCounts = internalMutation({
     };
   },
 });
+
+/** Marks which packs Cards Against Humanity printed. Fan packs are the rest. */
+export const setOfficialPacks = internalMutation({
+  args: { names: v.array(v.string()) },
+  handler: async (ctx, { names }) => {
+    const official = new Set(names.map((name) => name.trim()));
+    for (const pack of await ctx.db.query("packs").collect()) {
+      await ctx.db.patch(pack._id, { official: official.has(pack.name) });
+    }
+  },
+});

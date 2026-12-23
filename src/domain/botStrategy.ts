@@ -7,7 +7,7 @@ export interface BotCardOption {
 }
 
 export interface BotCandidate {
-  playerId: string;
+  id: string;
   cards: BotCardOption[];
 }
 
@@ -206,12 +206,12 @@ export function chooseBotWinner({
       blackCardText,
       cards: candidate.cards,
       personality,
-      seed: `${roundId}:${judgeId}:${candidate.playerId}`,
+      seed: `${roundId}:${judgeId}:${candidate.id}`,
     }),
   }));
 
   scored.sort((a, b) => b.score - a.score);
-  return scored[0]?.candidate.playerId ?? null;
+  return scored[0]?.candidate.id ?? null;
 }
 
 export function scoreCard({

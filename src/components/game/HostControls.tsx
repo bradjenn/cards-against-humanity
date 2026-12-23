@@ -1,7 +1,8 @@
 import { useMutation } from "convex/react";
 import { Bot, WandSparkles } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ErrorNote } from "@/components/Notice";
+import { Sheet } from "@/components/Sheet";
 import { canStartGame, MIN_PLAYERS } from "@/domain/rules";
 import { useRun } from "@/hooks/useRun";
 import { api } from "@/lib/convexApi";
@@ -20,7 +21,7 @@ export function HostControls({
   const startGame = useMutation(api.game.startGame);
   const table = useRun();
   const custom = useRun();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [isInventing, setIsInventing] = useState(false);
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
 
@@ -32,7 +33,7 @@ export function HostControls({
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
-          className="btn btn-outline"
+          className="btn btn-secondary"
           disabled={table.pending}
           onClick={() => table.run(() => addBotPlayer(seat))}
         >
@@ -41,8 +42,8 @@ export function HostControls({
         </button>
         <button
           type="button"
-          className="btn btn-outline"
-          onClick={() => dialog.current?.showModal()}
+          className="btn btn-secondary"
+          onClick={() => setIsInventing(true)}
         >
           <WandSparkles size={18} />
           Invent a bot
@@ -50,45 +51,57 @@ export function HostControls({
       </div>
 
       {ai_available && players.some((player) => player.is_bot) && (
-        <label className="flex max-w-lg items-start gap-3">
+        <label className="flex items-center gap-4 rounded-2xl bg-surface px-4 py-3">
+          <span className="flex-1 text-sm leading-snug text-muted">
+            <span className="block text-base font-bold text-white">
+              Bots think with AI
+            </span>
+            Funnier picks and live commentary, for up to {game.ai_call_limit}{" "}
+            turns a game. After that they use their built-in taste.
+          </span>
           <input
             type="checkbox"
-            className="toggle mt-0.5"
+            role="switch"
+            aria-label="Bots think with AI"
+            className="toggle toggle-lg shrink-0"
+            aria-checked={game.ai_judging_enabled}
             checked={game.ai_judging_enabled}
             onChange={(event) => {
               const enabled = event.target.checked;
               void table.run(() => updateAiSettings({ ...seat, enabled }));
             }}
           />
-          <span>
-            <span className="block font-bold">Bots think with AI</span>
-            Funnier picks and live commentary, for up to {game.ai_call_limit}{" "}
-            turns a game. After that they use their built-in taste.
-          </span>
         </label>
       )}
 
-      <ErrorNote>{table.error}</ErrorNote>
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="button"
-          className="btn btn-primary btn-lg"
-          disabled={!canStartGame(players) || table.pending}
-          onClick={() => table.run(() => startGame(seat))}
-        >
-          Start game
-        </button>
-        {missing > 0 && (
-          <p className="font-bold">
-            {missing} more {missing === 1 ? "player" : "players"} needed. Bots
-            count.
-          </p>
-        )}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-black">
+        <div className="mx-auto max-w-lg space-y-2 px-5 pt-3 pb-safe">
+          <ErrorNote>{table.error}</ErrorNote>
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-sm leading-tight text-muted">
+              {missing > 0
+                ? `${missing} more ${missing === 1 ? "player" : "players"} needed. Bots count.`
+                : "Everyone here?"}
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg"
+              disabled={!canStartGame(players) || table.pending}
+              onClick={() => table.run(() => startGame(seat))}
+            >
+              Start game
+            </button>
+          </div>
+        </div>
       </div>
 
-      <dialog ref={dialog} className="modal">
+      <Sheet
+        open={isInventing}
+        onClose={() => setIsInventing(false)}
+        title="Invent a bot"
+      >
         <form
-          className="modal-box space-y-4"
+          className="space-y-4"
           onSubmit={async (event) => {
             event.preventDefault();
             const added = await custom.run(() =>
@@ -97,10 +110,9 @@ export function HostControls({
             if (!added) return;
             setName("");
             setPrompt("");
-            dialog.current?.close();
+            setIsInventing(false);
           }}
         >
-          <h2 className="text-2xl font-black">Invent a bot</h2>
           <label className="block space-y-1">
             <span className="font-bold">Name</span>
             <input
@@ -123,24 +135,15 @@ export function HostControls({
             />
           </label>
           <ErrorNote>{custom.error}</ErrorNote>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => dialog.current?.close()}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={custom.pending}
-            >
-              Add bot
-            </button>
-          </div>
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg btn-block"
+            disabled={custom.pending}
+          >
+            Add bot
+          </button>
         </form>
-      </dialog>
+      </Sheet>
     </section>
   );
 }

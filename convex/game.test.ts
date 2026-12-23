@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HouseRule } from "../src/domain/rules";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
@@ -21,10 +22,10 @@ function setup() {
           pick: 1,
         });
       }
-      for (const pick of blackPicks) {
+      for (const [i, pick] of blackPicks.entries()) {
         await ctx.db.insert("cards", {
           packId,
-          text: "Black _",
+          text: `Black ${i} _`,
           type: "BLACK",
           pick,
         });
@@ -36,6 +37,7 @@ function setup() {
     packs: Id<"packs">[],
     guests: string[],
     targetScore: number | null = null,
+    houseRules: HouseRule[] = [],
   ) => {
     await t.mutation(api.game.createGame, {
       slug: "test",
@@ -43,6 +45,7 @@ function setup() {
       hostName: "ann",
       token: "ann",
       targetScore,
+      houseRules,
     });
     const lobby = await t.query(api.game.getLobby, {
       slug: "test",
@@ -65,19 +68,70 @@ function setup() {
     return data;
   };
 
-  const play = async (token: string, roundNumber = 1) => {
+  const play = async (token: string, roundNumber = 1, gamble = false) => {
     const { me, round, blackCard } = await page(token, roundNumber);
+    const cardIds = (me?.hand ?? [])
+      .slice(0, gamble ? 2 : blackCard.pick)
+      .map((c) => c.id);
     await t.mutation(api.game.submitCards, {
       roundId: round.id,
       token,
-      cardIds: (me?.hand ?? []).slice(0, blackCard.pick).map((c) => c.id),
+      cardIds,
+      gamble,
+    });
+    return cardIds;
+  };
+
+  /** Turns every answer over and returns them. */
+  const reveal = async (token: string, roundNumber = 1) => {
+    const { round, submissions } = await page(token, roundNumber);
+    for (let revealed = 0; revealed < submissions.length; revealed++) {
+      await t.mutation(api.game.revealNextSubmission, {
+        roundId: round.id,
+        token,
+        revealed,
+      });
+    }
+    return (await page(token, roundNumber)).submissions;
+  };
+
+  const next = async (token: string, roundNumber = 1) => {
+    const { round } = await page(token, roundNumber);
+    await t.mutation(api.game.advanceRound, { roundId: round.id, token });
+  };
+
+  /** The Czar turns everything over and crowns this player's first answer. */
+  const crown = async (czar: string, winner: string, roundNumber = 1) => {
+    await reveal(czar, roundNumber);
+    const { round, submissions } = await page(winner, roundNumber);
+    await t.mutation(api.game.pickWinner, {
+      roundId: round.id,
+      token: czar,
+      submissionId: submissions.find((entry) => entry.is_mine)
+        ?.id as Id<"submissions">,
     });
   };
+
+  const scores = async (roundNumber = 1) =>
+    Object.fromEntries(
+      (await page(null, roundNumber)).players.map((p) => [p.name, p.score]),
+    );
 
   const status = async () =>
     (await t.query(api.game.getLobby, { slug: "test", token: null }))?.game;
 
-  return { t, addPack, create, page, play, status };
+  return {
+    t,
+    addPack,
+    create,
+    page,
+    play,
+    reveal,
+    next,
+    crown,
+    scores,
+    status,
+  };
 }
 
 beforeEach(() => {
@@ -91,7 +145,7 @@ afterEach(() => {
 
 describe("a round between people", () => {
   it("keeps answers anonymous, enforces roles, and ends at the target", async () => {
-    const { t, addPack, create, page, play, status } = setup();
+    const { t, addPack, create, page, play, reveal, status } = setup();
     // Exactly enough cards, so round 2 only works if played cards recycle.
     const gameId = await create(
       [await addPack(30, [2, 2, 2])],
@@ -101,14 +155,17 @@ describe("a round between people", () => {
     await t.mutation(api.game.startGame, { gameId, token: "ann" });
 
     const { round } = await page("ann");
-    await play("bob");
+    const bobPlayed = await play("bob");
+    // Seeing an answer land would tie it to the name that just got ticked.
+    expect((await page("ann")).submissions).toHaveLength(0);
+    expect((await page("ann")).submittedPlayerIds).toHaveLength(1);
     await expect(play("bob")).rejects.toThrow("already played");
-    await expect(play("ann")).rejects.toThrow("judge doesn't play");
+    await expect(play("ann")).rejects.toThrow("Card Czar doesn't play");
     await expect(
       t.mutation(api.game.pickWinner, {
         roundId: round.id,
         token: "ann",
-        submissionId: (await page("ann")).submissions[0].id,
+        submissionId: (await page("bob")).submissions[0].id,
       }),
     ).rejects.toThrow("isn't ready");
     await play("cat");
@@ -121,23 +178,17 @@ describe("a round between people", () => {
       t.mutation(api.game.revealNextSubmission, {
         roundId: round.id,
         token: "bob",
+        revealed: 0,
       }),
-    ).rejects.toThrow("Only the judge");
-    for (let i = 0; i < 2; i++) {
-      await t.mutation(api.game.revealNextSubmission, {
-        roundId: round.id,
-        token: "ann",
-      });
-    }
+    ).rejects.toThrow("Only the Card Czar");
+    await reveal("ann");
     const revealed = (await page("ann")).submissions;
     expect(revealed.every((s) => s.cards?.length === 2)).toBe(true);
     expect(revealed.every((s) => s.author === null)).toBe(true);
 
     // Two-card answers keep the order the player chose.
     const bobs = (await page("bob")).submissions.find((s) => s.is_mine);
-    expect(bobs?.cards?.map((c) => c.id)).toEqual(
-      (await page("bob")).me?.submittedCardIds,
-    );
+    expect(bobs?.cards?.map((c) => c.id)).toEqual(bobPlayed);
 
     await t.mutation(api.game.pickWinner, {
       roundId: round.id,
@@ -164,18 +215,13 @@ describe("a round between people", () => {
   });
 
   it("refills hands from a pack with no spare cards and rotates the judge", async () => {
-    const { t, addPack, create, page, play } = setup();
+    const { t, addPack, create, page, play, reveal } = setup();
     const gameId = await create([await addPack(30, [1, 1, 1])], ["bob", "cat"]);
     await t.mutation(api.game.startGame, { gameId, token: "ann" });
     const { round } = await page("ann");
     await play("bob");
     await play("cat");
-    for (let i = 0; i < 2; i++) {
-      await t.mutation(api.game.revealNextSubmission, {
-        roundId: round.id,
-        token: "ann",
-      });
-    }
+    await reveal("ann");
     await t.mutation(api.game.pickWinner, {
       roundId: round.id,
       token: "ann",
@@ -266,7 +312,7 @@ describe("leaving and joining", () => {
 
 describe("bots", () => {
   it("play and judge entirely on the server", async () => {
-    const { t, addPack, create, page, play, status } = setup();
+    const { t, addPack, create, page, play, reveal, status } = setup();
     const gameId = await create(
       // The 10-pick card must be dropped: scoring it would take 10! tries.
       [await addPack(80, [1, 1, 3, 10])],
@@ -281,12 +327,7 @@ describe("bots", () => {
     await settle();
     const first = await page("ann");
     expect(first.round.phase).toBe("REVEALING_SUBMISSIONS");
-    for (let i = 0; i < 2; i++) {
-      await t.mutation(api.game.revealNextSubmission, {
-        roundId: first.round.id,
-        token: "ann",
-      });
-    }
+    await reveal("ann");
     await t.mutation(api.game.pickWinner, {
       roundId: first.round.id,
       token: "ann",
@@ -329,7 +370,7 @@ describe("bots", () => {
       return Response.json({ output_text: JSON.stringify(answer) });
     });
 
-    const { t, addPack, create, page, play } = setup();
+    const { t, addPack, create, page, play, reveal } = setup();
     const gameId = await create([await addPack(80, [1, 1, 1])], []);
     for (const name of ["Rex", "Tex"]) {
       await t.mutation(api.game.addCustomAiBot, {
@@ -346,12 +387,7 @@ describe("bots", () => {
     await settle();
 
     const { round } = await page("ann");
-    for (let i = 0; i < 2; i++) {
-      await t.mutation(api.game.revealNextSubmission, {
-        roundId: round.id,
-        token: "ann",
-      });
-    }
+    await reveal("ann");
     const { submissions } = await page("ann");
     expect(submissions.map((s) => s.cards?.[0].id).sort()).toEqual(
       [...askedFor].sort(),
@@ -383,5 +419,334 @@ describe("bots", () => {
     await play("ann", 3);
     await settle();
     expect((await page("ann", 3)).round.phase).toBe("ROUND_COMPLETE");
+  });
+});
+
+describe("the real rules", () => {
+  async function start(rules: HouseRule[], picks = [1, 1, 1], target = 0) {
+    const game = setup();
+    const gameId = await game.create(
+      [await game.addPack(60, picks)],
+      ["bob", "cat"],
+      target || null,
+      rules,
+    );
+    const go = () =>
+      game.t.mutation(api.game.startGame, { gameId, token: "ann" });
+    return { ...game, gameId, go };
+  }
+
+  it("lets whoever pooped last be the first Card Czar", async () => {
+    const { t, gameId, go, page } = await start([]);
+    await t.mutation(api.game.claimFirstCzar, { gameId, token: "cat" });
+    await go();
+    expect((await page("ann")).round.judge_name).toBe("cat");
+
+    // The official rules make one exception.
+    const film = await start([]);
+    await film.t.mutation(api.game.joinGame, {
+      gameId: film.gameId,
+      name: "Hugh Jackman",
+      token: "hugh",
+    });
+    await film.go();
+    expect((await film.page("ann")).round.judge_name).toBe("Hugh Jackman");
+  });
+
+  it("pays gambled points to the winner, or back if the round is void", async () => {
+    const { go, page, play, crown, next, scores } = await start([]);
+    await go();
+    await expect(play("bob", 1, true)).rejects.toThrow("need a point");
+    await play("bob");
+    await play("cat");
+    await crown("ann", "bob");
+    await next("ann");
+
+    // Bob is Czar in round 2, so he gambles in round 3.
+    await play("ann", 2);
+    await play("cat", 2);
+    await crown("bob", "ann", 2);
+    await next("ann", 2);
+
+    await play("bob", 3, true);
+    expect(await scores(3)).toEqual({ ann: 1, bob: 0, cat: 0 });
+    await play("ann", 3, true);
+    expect((await page("cat", 3)).submissions).toHaveLength(4);
+    await crown("cat", "bob", 3);
+    // Bob keeps his point, takes Ann's, and scores one for the round.
+    expect(await scores(3)).toEqual({ ann: 0, bob: 3, cat: 0 });
+    expect(
+      (await page("cat", 3)).submissions.filter((s) => s.is_winner),
+    ).toHaveLength(1);
+
+    const voided = await start([]);
+    await voided.t.run(async (ctx) => {
+      for (const p of await ctx.db.query("gamePlayers").collect())
+        await ctx.db.patch(p._id, { score: 2 });
+    });
+    await voided.t.mutation(api.game.joinGame, {
+      gameId: voided.gameId,
+      name: "dan",
+      token: "dan",
+    });
+    await voided.go();
+    await voided.play("bob", 1, true);
+    await voided.t.mutation(api.game.removePlayer, {
+      gameId: voided.gameId,
+      token: "ann",
+      playerId: (await voided.page("ann")).me?.id as Id<"gamePlayers">,
+    });
+    expect(await voided.scores(2)).toEqual({ bob: 2, cat: 2, dan: 0 });
+  });
+
+  it("ends on the haiku", async () => {
+    const game = setup();
+    const packId = await game.addPack(60, [1, 1]);
+    await game.t.run(async (ctx) => {
+      await ctx.db.insert("cards", {
+        packId,
+        text: "Make a haiku.",
+        type: "BLACK",
+        pick: 3,
+      });
+    });
+    const gameId = await game.create([packId], ["bob", "cat"], 1, [
+      "happyEnding",
+    ]);
+    await game.t.mutation(api.game.startGame, { gameId, token: "ann" });
+    await game.play("bob");
+    await game.play("cat");
+    await game.crown("ann", "bob");
+    await game.next("ann");
+    expect((await game.page("ann", 2)).blackCard.text).toBe("Make a haiku.");
+
+    // Its Czar walks out. The haiku is played again with the next one.
+    await game.t.mutation(api.game.joinGame, {
+      gameId,
+      name: "dan",
+      token: "dan",
+    });
+    await game.t.mutation(api.game.removePlayer, {
+      gameId,
+      token: "bob",
+      playerId: (await game.page("bob", 2)).me?.id as Id<"gamePlayers">,
+    });
+    expect((await game.page("ann", 3)).blackCard.text).toBe("Make a haiku.");
+    expect((await game.page("ann", 3)).round.judge_name).toBe("cat");
+    await game.play("ann", 3);
+    await game.play("dan", 3);
+    await game.crown("cat", "dan", 3);
+    await game.next("ann", 3);
+    expect((await game.status())?.status).toBe("FINISHED");
+  });
+
+  it("swaps cards for a confession or a point", async () => {
+    const { t, gameId, go, page, play, scores } = await start([
+      "neverHaveIEver",
+      "rebooting",
+    ]);
+    await go();
+    const hand = (await page("bob")).me?.hand ?? [];
+    const swap = (rule: "neverHaveIEver" | "rebooting", count: number) =>
+      t.mutation(api.game.swapCards, {
+        gameId,
+        token: "bob",
+        rule,
+        cardIds: hand.slice(0, count).map((card) => card.id),
+      });
+
+    await expect(swap("neverHaveIEver", 2)).rejects.toThrow("one card");
+    await swap("neverHaveIEver", 1);
+    const after = await page("cat");
+    expect(after.announcement?.text).toContain(hand[0].text);
+    expect((await page("bob")).me?.hand).toHaveLength(10);
+    expect((await page("bob")).me?.hand.map((c) => c.id)).not.toContain(
+      hand[0].id,
+    );
+    await expect(swap("neverHaveIEver", 1)).rejects.toThrow("your hand");
+
+    await expect(swap("rebooting", 1)).rejects.toThrow("need a point");
+    const bob = (await page("bob")).me?.id as Id<"gamePlayers">;
+    await t.run((ctx) => ctx.db.patch(bob, { score: 1 }));
+    const cardIds = ((await page("bob")).me?.hand ?? []).map((c) => c.id);
+    await play("bob");
+    const reboot = (ids: Id<"cards">[]) =>
+      t.mutation(api.game.swapCards, {
+        gameId,
+        token: "bob",
+        rule: "rebooting",
+        cardIds: ids,
+      });
+    // The card on the table isn't theirs to trade any more.
+    await expect(reboot(cardIds)).rejects.toThrow("your hand");
+    await reboot(cardIds.slice(1));
+    const fresh = ((await page("bob")).me?.hand ?? []).map((c) => c.id);
+    expect(fresh).toHaveLength(9);
+    expect(fresh.some((id) => cardIds.includes(id))).toBe(false);
+    expect((await scores()).bob).toBe(0);
+  });
+
+  it("drops repeats between packs, in any alphabet", async () => {
+    const { t, addPack, create, page } = setup();
+    const packs = [await addPack(40, [1]), await addPack(40, [1])];
+    await t.run(async (ctx) => {
+      for (const text of ["Борщ", "Водка", "водка!"])
+        await ctx.db.insert("cards", {
+          packId: packs[0],
+          text,
+          type: "WHITE",
+          pick: 1,
+        });
+    });
+    const gameId = await create(packs, ["bob", "cat"]);
+    await t.mutation(api.game.startGame, { gameId, token: "ann" });
+    expect((await page("bob")).me?.hand).toHaveLength(10);
+    const deck = await t.run((ctx) => ctx.db.query("decks").first());
+    expect(deck?.white).toHaveLength(42 - 30);
+  });
+
+  it("deals an extra card before a Pick 2", async () => {
+    const { go, page } = await start(["packingHeat"], [2]);
+    await go();
+    expect((await page("bob")).me?.hand).toHaveLength(11);
+    expect((await page("ann")).me?.hand).toHaveLength(10);
+  });
+
+  it("gives Rando a random card every round and never waits for him", async () => {
+    const { t, gameId, go, page, play, reveal, next, status } = await start(
+      ["rando"],
+      [1, 1, 1],
+      1,
+    );
+    await go();
+    await play("bob");
+    await play("cat");
+    const answers = await reveal("ann");
+    expect(answers).toHaveLength(3);
+    const people = (
+      await Promise.all(["bob", "cat"].map((name) => page(name)))
+    ).map((p) => p.submissions.find((s) => s.is_mine)?.id);
+    const randos = answers.find((s) => !people.includes(s.id));
+    await t.mutation(api.game.pickWinner, {
+      roundId: (await page("ann")).round.id,
+      token: "ann",
+      submissionId: randos?.id as Id<"submissions">,
+    });
+    await next("ann");
+    expect((await status())?.status).toBe("FINISHED");
+    const results = await t.query(api.game.getFinalResults, {
+      slug: "test",
+      token: "ann",
+    });
+    expect(results?.players[0]).toMatchObject({ is_rando: true, score: 1 });
+
+    // The rematch keeps the people and leaves Rando to deal himself in.
+    const again = (token: string, slug: string) =>
+      t.mutation(api.game.playAgain, { gameId, token, slug });
+    await expect(again("zed", "nope")).rejects.toThrow("not in this game");
+    expect(await again("cat", "rematch")).toBe("rematch");
+    expect(await again("bob", "other")).toBe("rematch");
+    const lobby = await t.query(api.game.getLobby, {
+      slug: "rematch",
+      token: "cat",
+    });
+    expect(lobby?.players.map((p) => [p.name, p.score])).toEqual([
+      ["ann", 0],
+      ["bob", 0],
+      ["cat", 0],
+    ]);
+    expect(lobby?.game.created_by).toBe(lobby?.me_id);
+    expect(lobby?.game.house_rules).toEqual(["rando"]);
+  });
+
+  it("keeps every card in the game when rounds are voided", async () => {
+    const { t, gameId, go, page, play } = await start(["rando"]);
+    await t.mutation(api.game.joinGame, { gameId, name: "dan", token: "dan" });
+    await go();
+    await play("bob");
+    await t.mutation(api.game.removePlayer, {
+      gameId,
+      token: "ann",
+      playerId: (await page("ann")).me?.id as Id<"gamePlayers">,
+    });
+    const { round } = await page("bob", 2);
+    const cards = await t.run(async (ctx) => {
+      const deck = await ctx.db.query("decks").first();
+      const hands = await ctx.db.query("playerHands").collect();
+      const rows = await ctx.db.query("submissions").collect();
+      return [
+        ...(deck?.white ?? []),
+        ...hands.map((row) => row.cardId),
+        ...rows.filter((r) => r.roundId === round.id).map((r) => r.cardId),
+      ];
+    });
+    expect(cards).toHaveLength(60);
+    expect(new Set(cards).size).toBe(60);
+  });
+
+  it("puts it to a vote when God Is Dead", async () => {
+    const { t, gameId, go, page, play, reveal, next, scores } = await start([
+      "godIsDead",
+    ]);
+    await t.mutation(api.game.addBotPlayer, { gameId, token: "ann" });
+    await go();
+    const { round } = await page("ann");
+    expect(round.judge_id).toBeNull();
+    for (const name of ["ann", "bob", "cat"]) await play(name);
+    const settle = () => t.finishAllScheduledFunctions(vi.runAllTimers);
+    await settle();
+    expect(await reveal("cat")).toHaveLength(4);
+
+    const anns = (await page("ann")).submissions.find((s) => s.is_mine)?.id;
+    const vote = (token: string) =>
+      t.mutation(api.game.voteForAnswer, {
+        roundId: round.id,
+        token,
+        submissionId: anns as Id<"submissions">,
+      });
+    await expect(vote("ann")).rejects.toThrow("vote for yourself");
+    await vote("bob");
+    await expect(vote("bob")).rejects.toThrow("already voted");
+    await vote("cat");
+    await settle();
+    expect((await page("ann")).round.phase).toBe("PICKING_WINNER");
+
+    // Ann never votes, but her leaving can't hold the others up.
+    await t.mutation(api.game.removePlayer, {
+      gameId,
+      token: "ann",
+      playerId: (await page("ann")).me?.id as Id<"gamePlayers">,
+    });
+    const over = await page("bob");
+    expect(over.round.phase).toBe("ROUND_COMPLETE");
+    expect(over.submissions.find((s) => s.is_winner)).toMatchObject({
+      id: anns,
+      author: "ann",
+    });
+    expect(over.submissions.reduce((sum, s) => sum + s.votes, 0)).toBe(3);
+    await next("bob");
+    expect((await scores(2)).bob).toBe(0);
+  });
+
+  it("stops paying for AI once the day's budget is gone", async () => {
+    vi.stubEnv("AI_JUDGE_ENABLED", "true");
+    vi.stubEnv("OPENAI_API_KEY", "test");
+    vi.stubEnv("AI_DAILY_LIMIT", "1");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const ask = vi.fn(async () => new Response("", { status: 500 }));
+    vi.stubGlobal("fetch", ask);
+    const { t, gameId, go, page } = await start([]);
+    for (const name of ["Rex", "Tex"]) {
+      await t.mutation(api.game.addCustomAiBot, {
+        gameId,
+        token: "ann",
+        name,
+        prompt: "Loves chaos and noise",
+      });
+    }
+    await go();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect((await page("ann")).submittedPlayerIds).toHaveLength(2);
   });
 });
