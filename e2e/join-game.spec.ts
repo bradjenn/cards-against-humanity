@@ -53,9 +53,14 @@ test.describe("Lobby", () => {
   test("copies the invite link", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const url = await createGame(page, "Host");
-    await page.getByRole("button", { name: "Copy invite link" }).click();
-    await expect(page.getByText("Link copied")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+    for (const name of ["Copy invite link", /copy the link/]) {
+      await page.evaluate(() => navigator.clipboard.writeText(""));
+      await page.getByRole("button", { name }).click();
+      await expect(page.getByText("Link copied")).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe(url);
+    }
   });
 
   test("deals in someone who joins late", async ({ browser }) => {

@@ -1,5 +1,6 @@
-import { Check, Crown, Ellipsis } from "lucide-react";
+import { Check, Copy, Crown, Ellipsis } from "lucide-react";
 import { ModeButton } from "@/components/ModeButton";
+import { useCopyLink } from "@/hooks/useCopyLink";
 import { cn } from "@/lib/utils";
 import type { GamePlayer, RoundPage } from "@/types/db";
 
@@ -12,6 +13,7 @@ export function PlayerStrip({
   isOnline: (player: GamePlayer) => boolean;
   onOpenMenu: () => void;
 }) {
+  const { copied, copy } = useCopyLink(game);
   // During a vote the tick means voted, not played.
   const isVoting = round.phase === "PICKING_WINNER" && !round.judge_id;
   const done = isVoting ? votedPlayerIds : submittedPlayerIds;
@@ -61,14 +63,21 @@ export function PlayerStrip({
           <Ellipsis />
         </button>
       </div>
-      <p className="hidden text-sm text-muted lg:col-span-2 lg:block">
+      <div className="hidden text-sm text-muted lg:col-span-2 lg:block">
         {game.target_score
           ? `First to ${game.target_score} points`
           : "Playing until the host stops"}
-        <br />
-        Game code{" "}
-        <strong className="text-white select-text">{game.join_code}</strong>
-      </p>
+        <button
+          type="button"
+          className="flex cursor-pointer items-center gap-1.5 py-1"
+          aria-label={`${game.join_code}, copy the link`}
+          onClick={copy}
+        >
+          <span aria-live="polite">{copied ? "Link copied" : "Game code"}</span>
+          <strong className="text-white">{game.join_code}</strong>
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+        </button>
+      </div>
     </header>
   );
 }
