@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { GamePlayer, RoundPage } from "@/types/db";
 
 export function PlayerStrip({
-  page: { round, players, submittedPlayerIds, votedPlayerIds, me },
+  page: { game, round, players, submittedPlayerIds, votedPlayerIds, me },
   isOnline,
   onOpenMenu,
 }: {
@@ -16,22 +16,24 @@ export function PlayerStrip({
   const done = isVoting ? votedPlayerIds : submittedPlayerIds;
 
   return (
-    <header className="flex shrink-0 items-center gap-2 pt-2 pl-4">
-      <h1 className="sr-only">Round {round.round_number}</h1>
-      <ul className="relative flex flex-1 gap-4 overflow-x-auto overscroll-x-contain py-1 scrollbar-none">
+    <header className="flex shrink-0 items-center gap-2 pt-2 pl-4 lg:row-span-3 lg:grid lg:grid-cols-[1fr_auto] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-y-4 lg:border-r lg:border-white/15 lg:p-5">
+      <h1 className="sr-only lg:not-sr-only lg:text-2xl lg:font-bold">
+        Round {round.round_number}
+      </h1>
+      <ul className="relative flex flex-1 gap-4 overflow-x-auto overscroll-x-contain py-1 scrollbar-none lg:col-span-2 lg:row-start-2 lg:self-stretch lg:flex-col lg:gap-0 lg:divide-y lg:divide-white/15 lg:overflow-x-hidden lg:overflow-y-auto">
         {players.map((player) => (
           <li
             key={player.id}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 text-sm",
+              "flex shrink-0 items-center gap-1.5 text-sm lg:gap-3 lg:py-3 lg:text-base",
               !isOnline(player) && "opacity-50",
             )}
           >
-            <span className="min-w-6 rounded-md bg-white px-1.5 py-0.5 text-center font-bold text-black tabular-nums">
+            <span className="min-w-6 rounded-md bg-white px-1.5 py-0.5 text-center font-bold text-black tabular-nums lg:min-w-9 lg:text-lg">
               <span className="sr-only">Score </span>
               {player.score}
             </span>
-            <span className="font-bold">
+            <span className="font-bold lg:min-w-0 lg:flex-1 lg:break-words">
               {player.id === me?.id ? "You" : player.name}
             </span>
             {player.id === round.judge_id && (
@@ -49,12 +51,20 @@ export function PlayerStrip({
       </ul>
       <button
         type="button"
-        className="btn btn-ghost btn-square shrink-0"
+        className="btn btn-ghost btn-square shrink-0 lg:col-start-2 lg:row-start-1 lg:-mr-2"
         aria-label="Game menu"
         onClick={onOpenMenu}
       >
         <Ellipsis />
       </button>
+      <p className="hidden text-sm text-muted lg:col-span-2 lg:block">
+        {game.target_score
+          ? `First to ${game.target_score} points`
+          : "Playing until the host stops"}
+        <br />
+        Game code{" "}
+        <strong className="text-white select-text">{game.join_code}</strong>
+      </p>
     </header>
   );
 }

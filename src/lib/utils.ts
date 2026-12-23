@@ -19,3 +19,6 @@ export function newSlug() {
     style: "lowerCase",
   });
 }
+
+/** Whether people here swipe and tap, or point and click. */
+export const isTouch = () => window.matchMedia("(pointer: coarse)").matches;

@@ -55,9 +55,9 @@ function GameOverPage() {
 
   const names = winners.map((player) => player.name).join(" and ");
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-8 px-5 pt-10 pb-safe">
-      <div className="space-y-3">
-        <h1 className="text-6xl leading-[0.95] font-bold break-words">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-8 px-5 pt-10 pb-safe lg:grid lg:max-w-7xl lg:grid-cols-[1fr_26rem] lg:content-center lg:gap-x-16 lg:px-12">
+      <div className="space-y-3 lg:row-span-2 lg:self-center">
+        <h1 className="text-6xl leading-[0.95] font-bold break-words lg:text-8xl">
           {topScore === 0
             ? "Nobody won a thing"
             : `${names} ${winners.length > 1 ? "tie it" : "wins"}`}
@@ -85,7 +85,7 @@ function GameOverPage() {
         ))}
       </ol>
 
-      <div className="mt-auto grid gap-3">
+      <div className="mt-auto grid gap-3 lg:mt-0">
         <ErrorNote>{error}</ErrorNote>
         {results.is_playing && (
           <button

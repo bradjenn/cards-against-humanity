@@ -59,45 +59,49 @@ function LobbyContent({
   const isLobby = game.status === "LOBBY";
 
   return (
-    <div className="mx-auto max-w-lg space-y-7 px-5 pt-3 pb-36">
-      <div>
-        <BackLink />
-        <h1 className="mt-1 text-4xl font-bold first-letter:uppercase">
-          {game.slug.replace(/-/g, " ")}
-        </h1>
-        <p className="mt-2 text-muted">
-          {game.target_score
-            ? `First to ${game.target_score} points.`
-            : "No finish line. The host decides when it's over."}
-          {rules.length > 0 &&
-            ` House rules: ${rules.map((rule) => rule.name).join(", ")}.`}
-        </p>
+    <div className="mx-auto max-w-lg space-y-7 px-5 pt-3 pb-36 lg:grid lg:max-w-6xl lg:grid-cols-2 lg:items-start lg:gap-x-16 lg:space-y-0 lg:px-12 lg:pt-6">
+      <div className="space-y-7 lg:space-y-10">
+        <div>
+          <BackLink />
+          <h1 className="mt-1 text-4xl font-bold lg:text-6xl first-letter:uppercase">
+            {game.slug.replace(/-/g, " ")}
+          </h1>
+          <p className="mt-2 text-muted">
+            {game.target_score
+              ? `First to ${game.target_score} points.`
+              : "No finish line. The host decides when it's over."}
+            {rules.length > 0 &&
+              ` House rules: ${rules.map((rule) => rule.name).join(", ")}.`}
+          </p>
+        </div>
+
+        {!me_id && <JoinForm game={game} token={token} savedName={savedName} />}
+        <InviteLink game={game} />
+        {me_id && isLobby && !game.house_rules.includes("godIsDead") && (
+          <FirstCzar game={game} players={players} token={token} meId={me_id} />
+        )}
       </div>
 
-      {!me_id && <JoinForm game={game} token={token} savedName={savedName} />}
-      <InviteLink game={game} />
-      {me_id && isLobby && !game.house_rules.includes("godIsDead") && (
-        <FirstCzar game={game} players={players} token={token} meId={me_id} />
-      )}
+      <div className="space-y-7 lg:pt-14">
+        <LobbyPlayers
+          game={game}
+          players={players}
+          token={token}
+          meId={me_id}
+          canHost={canHost && isLobby}
+          isOnline={isOnline}
+        />
 
-      <LobbyPlayers
-        game={game}
-        players={players}
-        token={token}
-        meId={me_id}
-        canHost={canHost && isLobby}
-        isOnline={isOnline}
-      />
-
-      {canHost ? (
-        <HostControls lobby={lobby} token={token} />
-      ) : (
-        me_id && (
-          <p className="font-bold">
-            You're in. The game begins when the host starts it.
-          </p>
-        )
-      )}
+        {canHost ? (
+          <HostControls lobby={lobby} token={token} />
+        ) : (
+          me_id && (
+            <p className="font-bold">
+              You're in. The game begins when the host starts it.
+            </p>
+          )
+        )}
+      </div>
     </div>
   );
 }

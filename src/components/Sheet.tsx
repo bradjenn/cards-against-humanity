@@ -1,9 +1,11 @@
+import { X } from "lucide-react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
 const SLIDE = { type: "spring", stiffness: 420, damping: 40 } as const;
 
-/** A sheet from the bottom of the screen. Swipe its top down to dismiss it. */
+/** A sheet from the bottom of the screen. Swipe its top down to dismiss it.
+    On a desktop it stops in the middle, like any other dialog. */
 export function Sheet({
   open,
   title,
@@ -18,6 +20,9 @@ export function Sheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const drag = useDragControls();
   const titleId = useId();
+  const offscreen = window.matchMedia("(width >= 64rem)").matches
+    ? "100dvh"
+    : "100%";
 
   useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal();
@@ -51,10 +56,10 @@ export function Sheet({
         {open && (
           <motion.div
             key="panel"
-            className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] max-w-lg flex-col rounded-t-3xl bg-surface"
-            initial={{ y: "100%" }}
+            className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] max-w-lg flex-col rounded-t-3xl bg-surface lg:inset-y-0 lg:my-auto lg:h-fit lg:rounded-3xl"
+            initial={{ y: offscreen }}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
+            exit={{ y: offscreen }}
             transition={SLIDE}
             drag="y"
             dragListener={false}
@@ -66,13 +71,22 @@ export function Sheet({
             }}
           >
             <div
-              className="shrink-0 cursor-grab touch-none px-5 pt-2.5 pb-3"
+              className="relative shrink-0 cursor-grab touch-none px-5 pt-2.5 pb-3 lg:pt-5"
               onPointerDown={(event) => drag.start(event)}
             >
-              <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-white/30" />
+              <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-white/30 lg:hidden" />
               <h2 id={titleId} className="text-2xl font-bold">
                 {title}
               </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                className="btn btn-ghost btn-square absolute top-3 right-3 hidden lg:grid"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={onClose}
+              >
+                <X size={20} />
+              </button>
             </div>
             <div className="space-y-5 overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
               {children}

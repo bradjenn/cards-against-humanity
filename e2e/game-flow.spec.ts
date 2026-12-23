@@ -38,6 +38,11 @@ test("three people play, gamble, confess, and go again", async ({
   );
   await expect(hand(ann).getByRole("button")).toHaveCount(10);
 
+  // With a mouse, pointing at a card is enough to raise it.
+  const first = hand(ann).getByRole("button").first();
+  await first.hover({ position: { x: 50, y: 120 } });
+  await expect(first).toHaveAttribute("aria-current", "true");
+
   await playCards(ann);
   await expect(host.getByText("Waiting for Bob")).toBeVisible();
   await playCards(bob);
@@ -126,7 +131,7 @@ test("gambles a point on a second card", async ({ browser }) => {
   }
 
   await gamble.click();
-  await expect(bob.getByText("Swipe up 1 more card")).toBeVisible();
+  await expect(bob.getByText("Click 1 more card")).toBeVisible();
   await raised(bob).click();
   await bob.getByRole("button", { name: "Gamble both" }).click();
   await expect(hand(bob).getByRole("button")).toHaveCount(8);

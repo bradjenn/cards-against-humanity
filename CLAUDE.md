@@ -69,6 +69,8 @@ Black and white only. The screen is the black card, white is for cards and the o
 
 - `Fan` is every group of cards: your hand, the Czar's pile, voting, results. One motion value (`progress`) drives all card positions; don't put per-frame state in React.
 - Every swipe also works as a tap, a button and a key.
+- From 720px wide the fan holds still and the pointer moves along it instead. Only your own hand follows a hovering mouse; elsewhere that would change your pick on the way to the button.
+- The desktop layout is the same markup with `lg:` classes. Say "click" there and "swipe" on touch (`isTouch`).
 - `Sheet` is every dialog.
 - Check card changes in WebKit, not only Chrome. Safari ignored `backface-visibility` here and showed every card mirrored.
 

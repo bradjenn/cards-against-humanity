@@ -1,5 +1,6 @@
 import { Check, Copy, Share } from "lucide-react";
 import { useState } from "react";
+import { isTouch } from "@/lib/utils";
 import type { Game } from "@/types/db";
 
 export function InviteLink({ game }: { game: Game }) {
@@ -7,8 +8,7 @@ export function InviteLink({ game }: { game: Game }) {
   const [showLink, setShowLink] = useState(false);
   const url = `${window.location.origin}/game/${game.slug}`;
   // Desktops have a share menu too, but there people expect to copy.
-  const canShare =
-    !!navigator.share && window.matchMedia("(pointer: coarse)").matches;
+  const canShare = !!navigator.share && isTouch();
 
   async function share() {
     try {
@@ -33,7 +33,7 @@ export function InviteLink({ game }: { game: Game }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="leading-tight">
         <span className="block text-sm text-muted">Game code</span>
-        <strong className="text-3xl font-bold tracking-wider select-text">
+        <strong className="text-3xl font-bold tracking-wider lg:text-6xl select-text">
           {game.join_code}
         </strong>
       </p>

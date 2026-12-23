@@ -15,6 +15,7 @@ import { usePresence } from "@/hooks/usePresence";
 import { useRun } from "@/hooks/useRun";
 import { useSession } from "@/hooks/useSession";
 import { api } from "@/lib/convexApi";
+import { isTouch } from "@/lib/utils";
 import type { HandCard, RoundPage as RoundPageData } from "@/types/db";
 
 export const Route = createFileRoute("/game_/$slug/round_/$roundNumber")({
@@ -181,16 +182,17 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
   // --- What to say, and the one thing to press
   let message = "";
   let action: Action | null = null;
+  const isSwiping = isTouch();
   if (isLookingBack) {
     message = `An old round. The game is on round ${game.round_number}.`;
   } else if (isChoosing) {
     const left = wanted - placed.length;
     message =
       left === 0
-        ? "Tap an answer to take it back"
+        ? `${isSwiping ? "Tap" : "Click"} an answer to take it back`
         : wanted > 1
-          ? `Swipe up ${left} more ${left === 1 ? "card" : "cards"}`
-          : "Swipe up a card to play it";
+          ? `${isSwiping ? "Swipe up" : "Click"} ${left} more ${left === 1 ? "card" : "cards"}`
+          : `${isSwiping ? "Swipe up" : "Click"} a card to play it`;
     if (left === 0) {
       action = {
         label: isGambling ? "Gamble both" : isVote ? "Play" : "Hand it over",
@@ -212,7 +214,7 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
     message = `Waiting for ${listNames(slow.map((player) => player.name))}`;
   } else if (phase === "REVEALING_SUBMISSIONS") {
     message = canReveal
-      ? "Swipe up to turn it over"
+      ? `${isSwiping ? "Swipe up" : "Click"} to turn it over`
       : `${round.judge_name} is reading them out`;
     if (canReveal) {
       action = {
@@ -226,8 +228,8 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
       message = isOwn
         ? "You can't vote for yourself"
         : isCzar
-          ? "Swipe up the funniest"
-          : "Swipe up your favorite";
+          ? `${isSwiping ? "Swipe up" : "Choose"} the funniest`
+          : `${isSwiping ? "Swipe up" : "Choose"} your favorite`;
       if (raisedAnswer && !isOwn) {
         action = {
           label: isCzar ? "Pick this one" : "Vote for this",
@@ -278,7 +280,7 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
     : (raisedAnswer?.cards?.map((card) => card.text) ?? []);
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-env(safe-area-inset-top))] max-w-3xl flex-col overflow-hidden">
+    <div className="mx-auto flex h-[calc(100dvh-env(safe-area-inset-top))] max-w-3xl flex-col overflow-hidden lg:grid lg:max-w-none lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_auto_auto]">
       {isCurrent &&
         submissions.some((entry) => entry.is_mine && entry.is_winner) && (
           <WinnerBanner />
@@ -289,7 +291,7 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
         onOpenMenu={() => setMenuIsOpen(true)}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-5">
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-5 lg:px-12 lg:pt-10">
         <Prompt
           text={blackCard.text}
           answers={reading}
@@ -303,7 +305,7 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
             ))}
           </div>
         )}
-        <div className="mt-auto flex items-end justify-between gap-4 pt-5 pb-3 text-sm">
+        <div className="mt-auto flex items-end justify-between gap-4 pt-5 pb-3 text-sm lg:text-base">
           <p className="text-muted">
             {game.finale === "playing" && isCurrent && "Last round. "}
             {isVote
@@ -325,10 +327,12 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
         </div>
       </main>
 
-      <div className="relative z-10 shrink-0 space-y-2 px-5">
+      <div className="relative z-10 shrink-0 space-y-2 px-5 lg:px-12">
         <ErrorNote>{error}</ErrorNote>
         <div className="flex min-h-13 items-center gap-2">
-          <output className="flex-1 leading-tight font-bold">{message}</output>
+          <output className="flex-1 leading-tight font-bold lg:text-xl">
+            {message}
+          </output>
           {showsHand && canSwap && (
             <button
               type="button"

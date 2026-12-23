@@ -75,7 +75,7 @@ export function HostControls({
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-black">
-        <div className="mx-auto max-w-lg space-y-2 px-5 pt-3 pb-safe">
+        <div className="mx-auto max-w-lg space-y-2 px-5 pt-3 pb-safe lg:max-w-6xl lg:px-12">
           <ErrorNote>{table.error}</ErrorNote>
           <div className="flex items-center justify-between gap-4">
             <p className="text-sm leading-tight text-muted">

@@ -47,6 +47,9 @@
   --noise: 0;
 }
 
+/* Tall enough as well as wide enough for the biggest black card text. */
+@custom-variant roomy (@media (width >= 80rem) and (height >= 48rem));
+
 @theme {
   --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --color-surface: #1c1c1e;
@@ -100,15 +103,17 @@ label,
 /* One field style everywhere, as tall as a large button. See-through, so it
    shows on black and on sheets. iPhones zoom in on text under 16px. */
 .input,
+.select,
 .textarea,
 .field {
   border: 0;
   border-radius: var(--radius-field);
-  background: rgb(255 255 255 / 0.11);
+  background-color: rgb(255 255 255 / 0.11);
   font-size: 1.0625rem;
 }
 
 .input,
+.select,
 .field {
   height: calc(var(--size-field) * 12);
 }
@@ -151,6 +156,13 @@ label,
 .fan {
   --card-w: min(46vw, 24dvh, 13rem);
   height: calc(var(--card-w) * 88 / 63 + 3.5rem);
+}
+
+@media (width >= 64rem) {
+  .card-size,
+  .fan {
+    --card-w: min(30dvh, 16rem);
+  }
 }
 
 /* Only one side is ever drawn. Safari ignores backface-visibility in here and

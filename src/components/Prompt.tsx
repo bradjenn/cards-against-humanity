@@ -2,11 +2,11 @@ import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 
 function textSize(length: number) {
-  if (length > 420) return "text-base leading-normal";
-  if (length > 240) return "text-xl leading-normal";
-  if (length > 130) return "text-2xl leading-[1.35]";
-  if (length > 70) return "text-3xl leading-[1.3]";
-  return "text-4xl leading-[1.25]";
+  if (length > 420) return "text-base leading-normal lg:text-xl";
+  if (length > 240) return "text-xl leading-normal lg:text-2xl";
+  if (length > 130) return "text-2xl leading-[1.35] lg:text-3xl roomy:text-4xl";
+  if (length > 70) return "text-3xl leading-[1.3] lg:text-4xl roomy:text-5xl";
+  return "text-4xl leading-[1.25] lg:text-5xl roomy:text-6xl";
 }
 
 /** The black card. Answers drop into its blanks, or follow it if it has none. */
@@ -53,7 +53,7 @@ export function Prompt({
     <div
       data-testid="black-card"
       className={cn(
-        "font-bold whitespace-pre-line",
+        "max-w-5xl font-bold whitespace-pre-line",
         // Answers that follow the text each start a new line, so count for more.
         textSize(
           text.length +

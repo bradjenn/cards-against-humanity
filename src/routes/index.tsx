@@ -16,20 +16,20 @@ function HomePage() {
   const stats = useQuery(api.stats.getHomeStats, { playerName: name || null });
 
   return (
-    <div className="mx-auto max-w-lg space-y-12 pb-safe">
-      <main className="flex min-h-[calc(100dvh-env(safe-area-inset-top))] flex-col gap-6 px-5 pt-10 pb-8">
-        <h1 className="text-[min(18vw,5.5rem)] leading-[0.92] font-bold">
+    <div className="mx-auto max-w-lg space-y-12 pb-safe lg:max-w-7xl lg:px-8">
+      <main className="flex min-h-[calc(100dvh-env(safe-area-inset-top))] flex-col gap-6 px-5 pt-10 pb-8 lg:grid lg:min-h-[88dvh] lg:grid-cols-[1fr_24rem] lg:content-center lg:gap-x-12">
+        <h1 className="text-[min(18vw,5.5rem)] leading-[0.92] font-bold lg:row-span-2 lg:text-[min(11.5vw,24dvh,11rem)]">
           Cards
           <br />
           Against
           <br />
           Humanity
         </h1>
-        <p className="text-lg text-muted">
+        <p className="text-lg text-muted lg:self-end lg:text-xl">
           A party game for horrible people. Everyone gets in a room, and your
           phone is your hand of cards.
         </p>
-        <div className="mt-auto space-y-3">
+        <div className="mt-auto space-y-3 lg:mt-0">
           <Link to="/new-game" className="btn btn-primary btn-lg btn-block">
             Start a new game
           </Link>
@@ -61,28 +61,30 @@ function HomePage() {
         </section>
       )}
 
-      {stats && stats.topPlayers.length > 0 && (
-        <Ranking
-          title="Funniest people"
-          rows={stats.topPlayers.map((player) => ({
-            id: player.name,
-            name: player.name,
-            detail: `${player.gamesPlayed} ${player.gamesPlayed === 1 ? "game" : "games"}`,
-            score: player.totalScore,
-          }))}
-        />
-      )}
-      {stats && stats.topBots.length > 0 && (
-        <Ranking
-          title="Funniest bots"
-          rows={stats.topBots.map((bot) => ({
-            id: bot.id,
-            name: bot.name,
-            detail: `${bot.personality}, wins ${Math.round((bot.wins / bot.submissions) * 100)}%`,
-            score: bot.wins,
-          }))}
-        />
-      )}
+      <div className="space-y-12 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:space-y-0">
+        {stats && stats.topPlayers.length > 0 && (
+          <Ranking
+            title="Funniest people"
+            rows={stats.topPlayers.map((player) => ({
+              id: player.name,
+              name: player.name,
+              detail: `${player.gamesPlayed} ${player.gamesPlayed === 1 ? "game" : "games"}`,
+              score: player.totalScore,
+            }))}
+          />
+        )}
+        {stats && stats.topBots.length > 0 && (
+          <Ranking
+            title="Funniest bots"
+            rows={stats.topBots.map((bot) => ({
+              id: bot.id,
+              name: bot.name,
+              detail: `${bot.personality}, wins ${Math.round((bot.wins / bot.submissions) * 100)}%`,
+              score: bot.wins,
+            }))}
+          />
+        )}
+      </div>
       <p className="px-5 text-sm text-muted">
         Card text by Cards Against Humanity, used under{" "}
         <a

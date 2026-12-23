@@ -79,7 +79,7 @@ function NewGamePage() {
 
   return (
     <form
-      className="mx-auto max-w-lg space-y-8 px-5 pt-3 pb-40"
+      className="mx-auto max-w-lg space-y-8 px-5 pt-3 pb-40 lg:grid lg:max-w-7xl lg:grid-cols-[25rem_minmax(0,1fr)] lg:items-start lg:gap-x-12 lg:space-y-0 lg:px-12 lg:pt-6 lg:pb-32"
       onSubmit={(event) => {
         event.preventDefault();
         void run(async () => {
@@ -97,78 +97,81 @@ function NewGamePage() {
         });
       }}
     >
-      <div>
-        <BackLink />
-        <h1 className="mt-1 text-4xl font-bold">New game</h1>
+      {/* Stays beside the long list of packs, and scrolls if it doesn't fit. */}
+      <div className="space-y-8 lg:sticky lg:top-6 lg:-mx-4 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:px-4 lg:pb-2">
+        <div>
+          <BackLink />
+          <h1 className="mt-1 text-4xl font-bold">New game</h1>
+        </div>
+
+        <label className="block space-y-2">
+          <span className="block font-bold">Your name</span>
+          <input
+            className="input w-full"
+            value={name}
+            maxLength={30}
+            autoComplete="nickname"
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+
+        <fieldset>
+          <legend className="mb-2 font-bold">Play to</legend>
+          <div className="field grid grid-cols-4 p-1">
+            {LENGTHS.map(({ score, label }) => (
+              <label
+                key={label}
+                className={cn(
+                  "grid cursor-pointer place-items-center rounded-xl text-sm font-bold has-focus-visible:outline-3",
+                  targetScore === score && "bg-white text-black",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="target"
+                  className="sr-only"
+                  checked={targetScore === score}
+                  onChange={() => setTargetScore(score)}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-2 font-bold">House rules</legend>
+          <ul className="divide-y divide-white/15 rounded-2xl bg-surface">
+            {HOUSE_RULES.map((rule) => (
+              <li key={rule.key}>
+                <label className="flex cursor-pointer items-center gap-4 px-4 py-3">
+                  <span className="flex-1 leading-snug">
+                    <span className="block font-bold">{rule.name}</span>
+                    <span className="text-sm text-muted">{rule.detail}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="toggle toggle-lg shrink-0"
+                    aria-label={rule.name}
+                    aria-checked={houseRules.includes(rule.key)}
+                    checked={houseRules.includes(rule.key)}
+                    onChange={(event) =>
+                      setHouseRules(
+                        event.target.checked
+                          ? [...houseRules, rule.key]
+                          : houseRules.filter((key) => key !== rule.key),
+                      )
+                    }
+                  />
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
       </div>
 
-      <label className="block space-y-2">
-        <span className="block font-bold">Your name</span>
-        <input
-          className="input w-full"
-          value={name}
-          maxLength={30}
-          autoComplete="nickname"
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-
-      <fieldset>
-        <legend className="mb-2 font-bold">Play to</legend>
-        <div className="field grid grid-cols-4 p-1">
-          {LENGTHS.map(({ score, label }) => (
-            <label
-              key={label}
-              className={cn(
-                "grid cursor-pointer place-items-center rounded-xl text-sm font-bold has-focus-visible:outline-3",
-                targetScore === score && "bg-white text-black",
-              )}
-            >
-              <input
-                type="radio"
-                name="target"
-                className="sr-only"
-                checked={targetScore === score}
-                onChange={() => setTargetScore(score)}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend className="mb-2 font-bold">House rules</legend>
-        <ul className="divide-y divide-white/15 rounded-2xl bg-surface">
-          {HOUSE_RULES.map((rule) => (
-            <li key={rule.key}>
-              <label className="flex cursor-pointer items-center gap-4 px-4 py-3">
-                <span className="flex-1 leading-snug">
-                  <span className="block font-bold">{rule.name}</span>
-                  <span className="text-sm text-muted">{rule.detail}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="toggle toggle-lg shrink-0"
-                  aria-label={rule.name}
-                  aria-checked={houseRules.includes(rule.key)}
-                  checked={houseRules.includes(rule.key)}
-                  onChange={(event) =>
-                    setHouseRules(
-                      event.target.checked
-                        ? [...houseRules, rule.key]
-                        : houseRules.filter((key) => key !== rule.key),
-                    )
-                  }
-                />
-              </label>
-            </li>
-          ))}
-        </ul>
-      </fieldset>
-
-      <div className="space-y-6">
+      <div className="space-y-6 lg:pt-3">
         {packs.length === 0 ? (
           <p className="font-bold">
             There are no packs yet. Run <code>npm run convex:seed</code> to add
@@ -203,7 +206,7 @@ function NewGamePage() {
                   {hasAll ? "Clear" : "Select"} all {ids.length}
                 </button>
               </div>
-              <ul className="divide-y divide-white/15 rounded-2xl bg-surface">
+              <ul className="divide-y divide-white/15 rounded-2xl bg-surface xl:grid xl:grid-cols-2">
                 {group.packs.map((pack) => (
                   <li key={pack.id}>
                     <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
@@ -229,7 +232,7 @@ function NewGamePage() {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-black">
-        <div className="mx-auto max-w-lg space-y-2 px-5 pt-3 pb-safe">
+        <div className="mx-auto max-w-lg space-y-2 px-5 pt-3 pb-safe lg:max-w-7xl lg:px-12">
           <ErrorNote>{error}</ErrorNote>
           <div className="flex items-center justify-between gap-4">
             <p className="text-sm leading-tight text-muted">

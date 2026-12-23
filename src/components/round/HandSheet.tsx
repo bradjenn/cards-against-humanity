@@ -26,8 +26,16 @@ export function HandSheet({
   const swapCards = useMutation(api.game.swapCards);
   const { run, pending, error } = useRun();
   const [chosen, setChosen] = useState<HandCard["id"][]>([]);
+  const [unknownId, setUnknownId] = useState<string>();
+  const unknown = hand.find((card) => card.id === unknownId) ?? raised;
   const trading = chosen.filter((id) => hand.some((card) => card.id === id));
   const canTrade = (me?.score ?? 0) > 0;
+
+  function close() {
+    setChosen([]);
+    setUnknownId(undefined);
+    onClose();
+  }
 
   async function swap(
     rule: "neverHaveIEver" | "rebooting",
@@ -36,24 +44,36 @@ export function HandSheet({
     const swapped = await run(() =>
       swapCards({ gameId: game.id, token, rule, cardIds }),
     );
-    if (!swapped) return;
-    setChosen([]);
-    onClose();
+    if (swapped) close();
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Change your hand">
-      {raised && game.house_rules.includes("neverHaveIEver") && (
+    <Sheet open={open} onClose={close} title="Change your hand">
+      {unknown && game.house_rules.includes("neverHaveIEver") && (
         <section className="space-y-3">
           <p>
-            Don't get "{raised.text}"? You can swap it, but everyone will be
+            Don't get "{unknown.text}"? You can swap it, but everyone will be
             told what you don't know.
           </p>
+          <select
+            className="select w-full"
+            aria-label="The card you don't get"
+            value={unknown.id}
+            onChange={(event) => setUnknownId(event.target.value)}
+          >
+            {hand.map((card) => (
+              <option key={card.id} value={card.id}>
+                {card.text.length > 34
+                  ? `${card.text.slice(0, 32)}…`
+                  : card.text}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             className="btn btn-primary btn-block"
             disabled={pending}
-            onClick={() => swap("neverHaveIEver", [raised.id])}
+            onClick={() => swap("neverHaveIEver", [unknown.id])}
           >
             Confess and swap it
           </button>
