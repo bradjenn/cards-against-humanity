@@ -697,6 +697,9 @@ describe("the real rules", () => {
     await settle();
     expect(await reveal("cat")).toHaveLength(4);
 
+    // Joining now gets you a hand, not a vote, and nobody waits for you.
+    await t.mutation(api.game.joinGame, { gameId, name: "eve", token: "eve" });
+
     const anns = (await page("ann")).submissions.find((s) => s.is_mine)?.id;
     const vote = (token: string) =>
       t.mutation(api.game.voteForAnswer, {
@@ -705,6 +708,7 @@ describe("the real rules", () => {
         submissionId: anns as Id<"submissions">,
       });
     await expect(vote("ann")).rejects.toThrow("vote for yourself");
+    await expect(vote("eve")).rejects.toThrow("once you've played");
     await vote("bob");
     await expect(vote("bob")).rejects.toThrow("already voted");
     await vote("cat");

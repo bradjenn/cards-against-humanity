@@ -168,7 +168,8 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
   const isDeciding =
     isCurrent &&
     phase === "PICKING_WINNER" &&
-    (isCzar || (isVote && !!me && !page.votedPlayerIds.includes(me.id)));
+    (isCzar ||
+      (isVote && hasPlayed && !!me && !page.votedPlayerIds.includes(me.id)));
 
   const reveal = () => run(() => revealNext({ ...seat, revealed: faceUp }));
   const decide = () => {
@@ -239,7 +240,9 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
     } else if (isVote) {
       const slow = players.filter(
         (player) =>
-          !player.is_rando && !page.votedPlayerIds.includes(player.id),
+          !player.is_rando &&
+          page.submittedPlayerIds.includes(player.id) &&
+          !page.votedPlayerIds.includes(player.id),
       );
       message = `Waiting for ${listNames(slow.map((p) => p.name))} to vote`;
     } else {

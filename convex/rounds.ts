@@ -220,7 +220,10 @@ export async function recordSubmission(
   await wakeBots(ctx, roundId);
 }
 
-/** Players who still owe a vote, and have an answer that isn't their own. */
+/**
+ * Players who still owe a vote. You only get one if you played this round, so
+ * nobody can join from more phones to win it.
+ */
 export async function getMissingVoters(
   ctx: QueryCtx,
   { round, players, submissions }: LiveRound,
@@ -232,6 +235,7 @@ export async function getMissingVoters(
     (p) =>
       !p.isRando &&
       !voted.has(p._id) &&
+      submissions.some((entry) => entry.playerId === p._id) &&
       submissions.some((entry) => entry.playerId !== p._id),
   );
 }
@@ -257,6 +261,9 @@ export async function recordVote(
   if (!choice) throw new ConvexError("That answer isn't in this round");
   if (choice.playerId === player._id) {
     throw new ConvexError("You can't vote for yourself");
+  }
+  if (!live.submissions.some((entry) => entry.playerId === player._id)) {
+    throw new ConvexError("You can vote once you've played a round");
   }
   const votes = await getVotes(ctx, roundId);
   if (votes.some((vote) => vote.playerId === player._id)) {

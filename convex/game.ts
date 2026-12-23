@@ -844,6 +844,8 @@ export const revealNextSubmission = mutation({
     }
     await ctx.db.patch(roundId, { revealedCount: revealed + 1 });
     await wakeBots(ctx, roundId);
+    // Settles it if everyone who could vote has already left.
+    await countVotes(ctx, roundId);
   },
 });
 

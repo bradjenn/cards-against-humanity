@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cah-game",
+  // BigThumb Digital
+  "account_id": "1fcafd48401ed7efd05f93ed4e93dc1e",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
