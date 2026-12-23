@@ -1,195 +1,102 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-
-import { GameHeader } from "@/components/game/GameHeader";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { useQuery } from "convex/react";
 import { HostControls } from "@/components/game/HostControls";
+import { InviteLink } from "@/components/game/InviteLink";
 import { JoinForm } from "@/components/game/JoinForm";
 import { LobbyPlayers } from "@/components/game/LobbyPlayers";
-
-import { useSupabase } from "@/components/SupabaseProvider";
-import { canStartGame } from "@/domain/rules";
-import { useGame } from "@/hooks/useGame";
-import { useLocalPlayerId } from "@/hooks/useLocalPlayerId";
-import { usePlayersWithPresence } from "@/hooks/usePlayersWithPresence";
-import { dealLateJoinHand } from "@/server/game/dealLateJoinHand";
-import { joinGame } from "@/server/game/joinGame";
-import { startGame } from "@/server/game/startGame";
-import type { Game } from "@/types/db";
+import { Loading, NotFound } from "@/components/Notice";
+import { Wordmark } from "@/components/Wordmark";
+import { usePresence } from "@/hooks/usePresence";
+import { useSession } from "@/hooks/useSession";
+import { api } from "@/lib/convexApi";
+import type { Lobby } from "@/types/db";
 
 export const Route = createFileRoute("/game/$slug")({
-  component: GameLobbyPage,
+  component: LobbyPage,
 });
 
-function GameLobbyPage() {
+function LobbyPage() {
   const { slug } = Route.useParams();
-  const navigate = Route.useNavigate();
-  const supabase = useSupabase();
-
-  // Consolidated hook: fetches by slug + subscribes to realtime
-  const { game, loading } = useGame(slug);
-  const [localPlayerId, setLocalPlayerId] = useLocalPlayerId();
-
-  const [joinName, setJoinName] = useState("");
-  const [isEditingName, setIsEditingName] = useState(true);
-  const [joinError, setJoinError] = useState<string | null>(null);
-  const [startError, setStartError] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
-
-  // Get players with live presence tracking
-  const players = usePlayersWithPresence(
-    supabase,
-    game?.id ?? null,
-    localPlayerId,
-    joinName,
+  const session = useSession();
+  const lobby = useQuery(
+    api.game.getLobby,
+    session ? { slug, token: session.token } : "skip",
   );
 
-  // Check localStorage for existing player name
-  useEffect(() => {
-    const playerId = window.localStorage.getItem("cah_player_id");
-
-    if (playerId) {
-      supabase
-        .from("game_players")
-        .select("name")
-        .eq("id", playerId)
-        .single()
-        .then(({ data }) => {
-          if (data?.name) {
-            setJoinName(data.name);
-            setIsEditingName(false);
-          }
-        });
-    }
-  }, [supabase]);
-
-  const isPlayer =
-    !!game && !!localPlayerId && players.some((p) => p.id === localPlayerId);
-
-  const isHost = !!game && localPlayerId === game.created_by;
-
-  useEffect(() => {
-    if (
-      !game ||
-      !isPlayer ||
-      game.status !== "IN_PROGRESS" ||
-      game.round_number <= 0
-    ) {
-      return;
-    }
-
-    navigate({
-      to: "/game/$slug/round/$roundNumber",
-      params: {
-        slug: game.slug,
-        roundNumber: String(game.round_number),
-      },
-    });
-  }, [game, isPlayer, navigate]);
-
-  async function handleJoin(gameId: string) {
-    setJoinError(null);
-
-    if (!joinName.trim() || !game) {
-      setJoinError("Enter your name.");
-      return;
-    }
-
-    try {
-      const player = await joinGame(supabase, {
-        gameId,
-        name: joinName,
-      });
-
-      setLocalPlayerId(player.id);
-
-      // 🔑 Late join flow
-      if (game.status === "IN_PROGRESS" && game.round_number > 0) {
-        await dealLateJoinHand(supabase, {
-          gameId: game.id,
-          player,
-          cardsPerPlayer: 10,
-        });
-
-        navigate({
-          to: "/game/$slug/round/$roundNumber",
-          params: {
-            slug: game.slug,
-            roundNumber: String(game.round_number),
-          },
-        });
-      }
-    } catch (err) {
-      console.error(err);
-      setJoinError("Could not join this game.");
-    }
+  if (!session || lobby === undefined) {
+    return <Loading>Finding the game…</Loading>;
   }
+  if (lobby === null) return <NotFound>There's no game here</NotFound>;
 
-  async function handleStartGame(game: Game) {
-    setStartError(null);
-
-    if (!canStartGame(players)) {
-      setStartError("You need at least 3 players.");
-      return;
-    }
-
-    setStarting(true);
-
-    try {
-      await startGame(supabase, {
-        gameId: game.id,
-        whiteCardsPerPlayer: 10,
-      });
-
-      navigate({
-        to: "/game/$slug/round/$roundNumber",
-        params: {
-          slug: game.slug,
-          roundNumber: "1",
-        },
-      });
-    } catch (err) {
-      console.error(err);
-      setStartError("Could not start game.");
-      setStarting(false);
-    }
+  const { game, me_id } = lobby;
+  if (game.status === "FINISHED") {
+    return <Navigate to="/game/$slug/game-over" params={{ slug }} replace />;
   }
-
-  // ✅ ONLY render after guards
-  if (loading) return <div>Loading…</div>;
-  if (!game) return <div>Game not found.</div>;
-
-  const prettyName = game.slug.replace(/-/g, " ");
+  if (game.status === "IN_PROGRESS" && me_id) {
+    return (
+      <Navigate
+        to="/game/$slug/round/$roundNumber"
+        params={{ slug, roundNumber: String(game.round_number) }}
+        replace
+      />
+    );
+  }
 
   return (
-    <div className="max-w-3xl mx-auto p-8 space-y-8">
-      <GameHeader title={prettyName} playerCount={players.length} />
+    <LobbyContent
+      lobby={lobby}
+      token={session.token}
+      savedName={session.name}
+    />
+  );
+}
 
-      {isPlayer ? (
-        <>
-          <LobbyPlayers players={players} />
+function LobbyContent({
+  lobby,
+  token,
+  savedName,
+}: {
+  lobby: Lobby;
+  token: string;
+  savedName: string;
+}) {
+  const { game, players, me_id } = lobby;
+  const { isOnline, canHost } = usePresence(game, token, me_id);
 
-          {isHost && game.status === "LOBBY" && (
-            <>
-              {startError && (
-                <div className="alert alert-error">{startError}</div>
-              )}
-              <HostControls
-                players={players}
-                onStartGame={() => handleStartGame(game)}
-                starting={starting}
-              />
-            </>
-          )}
-        </>
+  return (
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-6">
+      <Wordmark />
+      <div className="space-y-4">
+        <h1 className="text-5xl leading-none font-black first-letter:uppercase sm:text-6xl">
+          {game.slug.replace(/-/g, " ")}
+        </h1>
+        <p className="text-lg">
+          {game.target_score
+            ? `First to ${game.target_score} points wins.`
+            : "No finish line. The host decides when it's over."}
+        </p>
+        <InviteLink game={game} />
+      </div>
+
+      {!me_id && <JoinForm game={game} token={token} savedName={savedName} />}
+
+      <LobbyPlayers
+        game={game}
+        players={players}
+        token={token}
+        meId={me_id}
+        canHost={canHost && game.status === "LOBBY"}
+        isOnline={isOnline}
+      />
+
+      {canHost ? (
+        <HostControls lobby={lobby} token={token} />
       ) : (
-        <JoinForm
-          joinName={joinName}
-          setJoinName={setJoinName}
-          joinError={joinError}
-          onJoin={() => handleJoin(game.id)}
-          isEditingName={isEditingName}
-          onEditName={() => setIsEditingName(true)}
-        />
+        me_id && (
+          <p className="text-lg font-bold">
+            You're in. The game begins when the host starts it.
+          </p>
+        )
       )}
     </div>
   );

@@ -1,5 +1,4 @@
 import { createRouter } from "@tanstack/react-router";
-import { supabase } from "@/lib/supabase";
 import type { RouterContext } from "./routerContext";
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
@@ -9,10 +8,9 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     scrollRestoration: true,
+    defaultViewTransition: true,
     defaultPreloadStaleTime: 0,
-    context: {
-      supabase,
-    } satisfies RouterContext,
+    context: {} satisfies RouterContext,
   });
 
   return router;

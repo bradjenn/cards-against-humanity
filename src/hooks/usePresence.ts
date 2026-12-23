@@ -1,94 +1,48 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
+import { OFFLINE_AFTER_MS } from "@/domain/rules";
+import { api } from "@/lib/convexApi";
+import type { Game, GamePlayer } from "@/types/db";
 
-interface PresenceState {
-  playerId: string;
-  name?: string;
-  joinedAt: string;
-}
+const HEARTBEAT_MS = 15_000;
 
-/**
- * Hook that manages player presence using Supabase Realtime Presence API.
- *
- * Unlike database-based tracking with beforeunload events, Presence API:
- * - Uses automatic heartbeats to detect disconnections reliably
- * - Works even when browser crashes, tab is killed, or network drops
- * - Is ephemeral (no database writes needed)
- */
-export function usePresence(
-  supabase: SupabaseClient,
-  gameId: string | null,
-  localPlayerId: string | null,
-  playerName?: string,
-) {
-  const [presenceState, setPresenceState] = useState<Map<string, PresenceState>>(
-    new Map(),
-  );
+/** Reports this player as here, and says who else is. */
+export function usePresence(game: Game, token: string, meId: string | null) {
+  const heartbeat = useMutation(api.game.heartbeat);
+  const presence = useQuery(api.game.getPresence, { gameId: game.id });
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!gameId || !localPlayerId) return;
-
-    const channel = supabase.channel(`presence-${gameId}`, {
-      config: {
-        presence: {
-          key: localPlayerId,
-        },
-      },
-    });
-
-    // Handle presence sync - called when we first connect and get current state
-    channel.on("presence", { event: "sync" }, () => {
-      const state = channel.presenceState<PresenceState>();
-      const newMap = new Map<string, PresenceState>();
-
-      // presenceState returns { [key]: PresenceState[] } - each key can have multiple presences
-      for (const [key, presences] of Object.entries(state)) {
-        if (presences.length > 0) {
-          newMap.set(key, presences[0]);
-        }
+    const beat = () => {
+      setNow(Date.now());
+      if (meId) {
+        heartbeat({ gameId: game.id, token }).catch((err) =>
+          console.error("Heartbeat failed", err),
+        );
       }
-
-      setPresenceState(newMap);
-    });
-
-    // Handle individual join events
-    channel.on("presence", { event: "join" }, ({ key, newPresences }) => {
-      if (newPresences.length > 0) {
-        setPresenceState((prev) => {
-          const next = new Map(prev);
-          next.set(key, newPresences[0] as PresenceState);
-          return next;
-        });
-      }
-    });
-
-    // Handle individual leave events
-    channel.on("presence", { event: "leave" }, ({ key }) => {
-      setPresenceState((prev) => {
-        const next = new Map(prev);
-        next.delete(key);
-        return next;
-      });
-    });
-
-    // Subscribe and track our own presence
-    channel.subscribe(async (status) => {
-      if (status === "SUBSCRIBED") {
-        await channel.track({
-          playerId: localPlayerId,
-          name: playerName,
-          joinedAt: new Date().toISOString(),
-        });
-      }
-    });
-
-    return () => {
-      supabase.removeChannel(channel);
     };
-  }, [supabase, gameId, localPlayerId, playerName]);
+    beat();
+    const timer = window.setInterval(beat, HEARTBEAT_MS);
+    // Phones pause timers in the background; check in as soon as they're back.
+    document.addEventListener("visibilitychange", beat);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", beat);
+    };
+  }, [game.id, heartbeat, meId, token]);
 
-  return {
-    presenceState,
-    isPlayerOnline: (playerId: string) => presenceState.has(playerId),
+  const isOnline = (player: Pick<GamePlayer, "id" | "is_bot">) => {
+    if (player.is_bot || player.id === meId || !presence) return true;
+    const seen = presence.find((row) => row.player_id === player.id);
+    return !!seen && now - seen.last_seen < OFFLINE_AFTER_MS;
   };
+
+  // Mirrors requireHost on the server: anyone can host while the host is away.
+  const canHost =
+    !!meId &&
+    (meId === game.created_by ||
+      !game.created_by ||
+      !isOnline({ id: game.created_by, is_bot: false }));
+
+  return { isOnline, canHost };
 }

@@ -1,149 +1,78 @@
 import { expect, test } from "@playwright/test";
-import { gotoAndWaitForHydration } from "./helpers";
+import { createGame, joinGame, newPlayer } from "./helpers";
 
-test.describe("Join Game", () => {
-  test("should allow a second player to join an existing game", async ({
+test.describe("Lobby", () => {
+  test("joins by code, blocks taken names, and lets the host remove people", async ({
     browser,
   }) => {
-    // Create two browser contexts (two players)
-    const hostContext = await browser.newContext();
-    const playerContext = await browser.newContext();
+    const host = await newPlayer(browser);
+    const guest = await newPlayer(browser);
+    await createGame(host, "Host");
+    const code = await host
+      .getByText("Game code")
+      .locator("strong")
+      .innerText();
 
-    const hostPage = await hostContext.newPage();
-    const playerPage = await playerContext.newPage();
+    await guest.goto("/");
+    await expect(async () => {
+      await guest.getByLabel("Game code").fill(code.toLowerCase());
+      await guest.getByRole("button", { name: "Join" }).click();
+      await expect(guest.getByText("Join this game")).toBeVisible({
+        timeout: 2000,
+      });
+    }).toPass();
 
-    try {
-      // Host creates a game
-      await gotoAndWaitForHydration(hostPage, "/new-game");
-      await hostPage.getByPlaceholder(/enter your name/i).fill("Host Player");
-
-      // Select first pack
-      await hostPage
-        .locator(".card")
-        .filter({ hasText: /white cards.*black cards/i })
-        .first()
-        .click();
-
-      // Create game
-      await hostPage.getByRole("button", { name: /create game/i }).click();
-
-      // Wait for lobby page
-      await expect(hostPage).toHaveURL(/\/game\/.+/, { timeout: 10000 });
-
-      // Get the game URL
-      const gameUrl = hostPage.url();
-
-      // Second player joins the game
-      await playerPage.goto(gameUrl);
-
-      // Should see join form
-      await expect(
-        playerPage.getByRole("heading", { name: /join this game/i }),
-      ).toBeVisible();
-
-      // Enter name and join
-      await playerPage.getByPlaceholder(/your name/i).fill("Player 2");
-      await playerPage.getByRole("button", { name: /join game/i }).click();
-
-      // Player should see the lobby
-      await expect(playerPage.getByText(/player 2/i)).toBeVisible();
-
-      // Host should see both players in the lobby
-      await expect(hostPage.getByText(/host player/i)).toBeVisible();
-      await expect(hostPage.getByText(/player 2/i)).toBeVisible();
-
-      // Host should see player count updated
-      await expect(hostPage.getByText(/2 players/i)).toBeVisible();
-    } finally {
-      await hostContext.close();
-      await playerContext.close();
-    }
-  });
-
-  test("should prevent starting game with less than 3 players", async ({
-    page,
-  }) => {
-    // Create a game
-    await gotoAndWaitForHydration(page, "/new-game");
-    await page.getByPlaceholder(/enter your name/i).fill("Host Player");
-    await page
-      .locator(".card")
-      .filter({ hasText: /white cards.*black cards/i })
-      .first()
-      .click();
-    await page.getByRole("button", { name: /create game/i }).click();
-
-    // Wait for lobby
-    await expect(page).toHaveURL(/\/game\/.+/);
-
-    // Should see warning about needing more players
-    await expect(page.getByText(/you need at least 3 players/i)).toBeVisible();
-
-    // Start button should be disabled
-    await expect(
-      page.getByRole("button", { name: /start game/i }),
-    ).toBeDisabled();
-  });
-
-  test("should copy invite link to clipboard", async ({ page, context }) => {
-    // Grant clipboard permissions
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-
-    // Create a game
-    await gotoAndWaitForHydration(page, "/new-game");
-    await page.getByPlaceholder(/enter your name/i).fill("Host Player");
-    await page
-      .locator(".card")
-      .filter({ hasText: /white cards.*black cards/i })
-      .first()
-      .click();
-    await page.getByRole("button", { name: /create game/i }).click();
-
-    // Wait for lobby
-    await expect(page).toHaveURL(/\/game\/.+/);
-
-    // Click copy invite link
-    await page.getByRole("button", { name: /copy invite link/i }).click();
-
-    // Verify clipboard contains the game URL
-    const clipboardText = await page.evaluate(() =>
-      navigator.clipboard.readText(),
+    await guest.getByLabel("Your name").fill("host");
+    await guest.getByRole("button", { name: "Join game" }).click();
+    await expect(guest.getByRole("alert")).toContainText(
+      "already has that name",
     );
-    expect(clipboardText).toContain("/game/");
+    await guest.getByLabel("Your name").fill("Guest");
+    await guest.getByRole("button", { name: "Join game" }).click();
+    await expect(host.getByText("2 players")).toBeVisible();
+
+    // A refresh keeps the seat.
+    await guest.reload();
+    await expect(guest.getByText(/you're in/i)).toBeVisible();
+
+    await host.getByRole("button", { name: "Remove Guest" }).click();
+    await expect(guest.getByText("Join this game")).toBeVisible();
   });
 
-  test("should show error when joining with empty name", async ({
-    browser,
-  }) => {
-    const hostContext = await browser.newContext();
-    const playerContext = await browser.newContext();
+  test("needs three players, and bots count", async ({ page }) => {
+    await createGame(page, "Host");
+    const start = page.getByRole("button", { name: "Start game" });
+    await expect(page.getByText(/2 more players needed/i)).toBeVisible();
+    await expect(start).toBeDisabled();
+    await page.getByRole("button", { name: "Add a bot" }).click();
+    await expect(page.getByText(/1 more player needed/i)).toBeVisible();
+    await page.getByRole("button", { name: "Add a bot" }).click();
+    await expect(start).toBeEnabled();
+  });
 
-    const hostPage = await hostContext.newPage();
-    const playerPage = await playerContext.newPage();
+  test("copies the invite link", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const url = await createGame(page, "Host");
+    await page.getByRole("button", { name: "Copy invite link" }).click();
+    await expect(page.getByText("Link copied")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  });
 
-    try {
-      // Host creates a game
-      await gotoAndWaitForHydration(hostPage, "/new-game");
-      await hostPage.getByPlaceholder(/enter your name/i).fill("Host Player");
-      await hostPage
-        .locator(".card")
-        .filter({ hasText: /white cards.*black cards/i })
-        .first()
-        .click();
-      await hostPage.getByRole("button", { name: /create game/i }).click();
-      await expect(hostPage).toHaveURL(/\/game\/.+/);
-
-      const gameUrl = hostPage.url();
-
-      // Player tries to join without a name
-      await playerPage.goto(gameUrl);
-      await playerPage.getByRole("button", { name: /join game/i }).click();
-
-      // Should show error
-      await expect(playerPage.getByText(/enter your name/i)).toBeVisible();
-    } finally {
-      await hostContext.close();
-      await playerContext.close();
+  test("deals in someone who joins late", async ({ browser }) => {
+    const host = await newPlayer(browser);
+    const url = await createGame(host, "Host");
+    for (const name of ["Ann", "Bob"]) {
+      await joinGame(await newPlayer(browser), url, name);
     }
+    await host.getByRole("button", { name: "Start game" }).click();
+    await expect(host).toHaveURL(/round\/1$/);
+
+    const late = await newPlayer(browser);
+    await late.goto(url);
+    await late.getByLabel("Your name").fill("Late");
+    await late.getByRole("button", { name: "Join game" }).click();
+    await expect(
+      late.getByRole("list", { name: "Your hand" }).getByRole("button"),
+    ).toHaveCount(10);
   });
 });

@@ -1,5 +1,1 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-export type RouterContext = {
-  supabase: SupabaseClient;
-};
+export type RouterContext = Record<string, never>;

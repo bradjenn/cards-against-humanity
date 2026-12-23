@@ -1,31 +1,11 @@
-import type { GamePlayer } from "@/types/db";
+export const MIN_PLAYERS = 3;
+export const HAND_SIZE = 10;
+/** A few imported black cards ask for up to 10 answers; those are unplayable. */
+export const MAX_PICK = 3;
+export const DEFAULT_TARGET_SCORE = 7;
+/** A player whose last heartbeat is older than this counts as offline. */
+export const OFFLINE_AFTER_MS = 45_000;
 
-export function canStartGame(players: GamePlayer[]): boolean {
-  return players.length >= 3;
-}
-
-export function pickInitialJudge(players: GamePlayer[]): GamePlayer | null {
-  if (players.length === 0) return null;
-  return players[0];
-}
-
-export function pickNextJudge(
-  players: GamePlayer[],
-  currentJudgeIndex: number,
-): { judge: GamePlayer; index: number } {
-  if (players.length === 0) {
-    throw new Error("No players available to pick a judge");
-  }
-
-  const nextIndex = (currentJudgeIndex + 1) % players.length;
-  const judge = players[nextIndex];
-
-  if (!judge) {
-    throw new Error("Failed to pick next judge");
-  }
-
-  return {
-    judge,
-    index: nextIndex,
-  };
+export function canStartGame(players: readonly unknown[]): boolean {
+  return players.length >= MIN_PLAYERS;
 }

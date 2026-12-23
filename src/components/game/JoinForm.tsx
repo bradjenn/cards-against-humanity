@@ -1,49 +1,57 @@
+import { useMutation } from "convex/react";
+import { useState } from "react";
+import { ErrorNote } from "@/components/Notice";
+import { useRun } from "@/hooks/useRun";
+import { saveName } from "@/hooks/useSession";
+import { api } from "@/lib/convexApi";
+import type { Game } from "@/types/db";
+
 export function JoinForm({
-  joinName,
-  setJoinName,
-  joinError,
-  onJoin,
-  isEditingName = true,
-  onEditName,
+  game,
+  token,
+  savedName,
 }: {
-  joinName: string;
-  setJoinName: (v: string) => void;
-  joinError: string | null;
-  onJoin: () => void;
-  isEditingName?: boolean;
-  onEditName?: () => void;
+  game: Game;
+  token: string;
+  savedName: string;
 }) {
+  const joinGame = useMutation(api.game.joinGame);
+  const [name, setName] = useState(savedName);
+  const { run, pending, error } = useRun();
+
   return (
-    <div className="card bg-base-100 border p-6 space-y-4">
-      <h2 className="text-xl font-bold">Join this game</h2>
-
-      {isEditingName ? (
-        <div className="space-y-2">
-          <input
-            className="input input-bordered w-full"
-            placeholder="Your name"
-            value={joinName}
-            onChange={(e) => setJoinName(e.target.value)}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center justify-between p-3 bg-base-200 rounded">
-          <span className="font-medium">{joinName}</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            onClick={onEditName}
-          >
-            Change
-          </button>
-        </div>
+    <form
+      className="max-w-md space-y-4 rounded-2xl bg-white p-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(async () => {
+          await joinGame({ gameId: game.id, name, token });
+          saveName(name);
+        });
+      }}
+    >
+      <h2 className="text-2xl font-black">Join this game</h2>
+      {game.status === "IN_PROGRESS" && (
+        <p>They've already started. You'll be dealt in straight away.</p>
       )}
-
-      {joinError && <div className="alert alert-error">{joinError}</div>}
-
-      <button className="btn btn-primary w-full" onClick={onJoin}>
-        Join Game
+      <label className="block space-y-1">
+        <span className="font-bold">Your name</span>
+        <input
+          className="input w-full"
+          value={name}
+          maxLength={30}
+          autoComplete="nickname"
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <ErrorNote>{error}</ErrorNote>
+      <button
+        type="submit"
+        className="btn btn-primary w-full"
+        disabled={pending}
+      >
+        {pending ? "Joining…" : "Join game"}
       </button>
-    </div>
+    </form>
   );
 }

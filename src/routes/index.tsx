@@ -1,260 +1,179 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Target, TrendingUp, Trophy, User, Users, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useSupabase } from "@/components/SupabaseProvider";
-import { useLocalPlayerId } from "@/hooks/useLocalPlayerId";
-import { homeLoader } from "@/loaders/homeLoader";
-import { getPlayerStatsById, type PlayerStats } from "@/queries/statsQueries";
+import { useConvex, useQuery } from "convex/react";
+import { useState } from "react";
+import { BlackCard, whiteCardClass } from "@/components/cards";
+import { ErrorNote } from "@/components/Notice";
+import { useRun } from "@/hooks/useRun";
+import { useSession } from "@/hooks/useSession";
+import { api } from "@/lib/convexApi";
 
 export const Route = createFileRoute("/")({
-  loader: homeLoader,
   component: HomePage,
 });
 
 function HomePage() {
-  const { globalStats, topPlayers, topCards } = Route.useLoaderData();
-  const supabase = useSupabase();
-  const [localPlayerId] = useLocalPlayerId();
-  const [playerStats, setPlayerStats] = useState<PlayerStats | null>(null);
-  const [loadingPlayerStats, setLoadingPlayerStats] = useState(true);
-
-  useEffect(() => {
-    async function loadPlayerStats() {
-      try {
-        if (!localPlayerId) {
-          setLoadingPlayerStats(false);
-          return;
-        }
-
-        const stats = await getPlayerStatsById(supabase, localPlayerId);
-        setPlayerStats(stats);
-      } catch (error) {
-        console.error("Failed to load player stats:", error);
-      } finally {
-        setLoadingPlayerStats(false);
-      }
-    }
-
-    loadPlayerStats();
-  }, [supabase, localPlayerId]);
+  const session = useSession();
+  const stats = useQuery(
+    api.stats.getHomeStats,
+    session ? { playerName: session.name || null } : "skip",
+  );
+  const favourite = stats?.topCards[0]?.text;
 
   return (
-    <div className="min-h-screen pb-24">
-      {/* Hero Section with Global Stats */}
-      <div className="bg-black text-white">
-        <div className="max-w-6xl mx-auto px-8 py-12">
-          <h1 className="text-4xl md:text-5xl font-bold mb-4">
+    <div className="mx-auto max-w-6xl space-y-16 px-4 py-8 sm:py-14">
+      <main className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
+        <div className="space-y-8">
+          <h1 className="text-6xl leading-[0.88] font-black sm:text-8xl">
             Cards Against Humanity
           </h1>
-          <p className="text-xl opacity-90 mb-8">
-            The party game for horrible people
+          <p className="max-w-md text-xl">
+            The party game for horrible people. Everyone plays from their own
+            phone, and bots fill the empty seats.
           </p>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-white text-black rounded-lg p-6 border-2 border-black">
-              <div className="flex items-center gap-2 mb-2">
-                <Target className="w-5 h-5" />
-                <div className="text-sm opacity-75">Total Games</div>
-              </div>
-              <div className="text-3xl font-bold">
-                {globalStats.totalGames.toLocaleString()}
-              </div>
-            </div>
-
-            <div className="bg-white text-black rounded-lg p-6 border-2 border-black">
-              <div className="flex items-center gap-2 mb-2">
-                <Zap className="w-5 h-5" />
-                <div className="text-sm opacity-75">Rounds Played</div>
-              </div>
-              <div className="text-3xl font-bold">
-                {globalStats.totalRounds.toLocaleString()}
-              </div>
-            </div>
-
-            <div className="bg-white text-black rounded-lg p-6 border-2 border-black">
-              <div className="flex items-center gap-2 mb-2">
-                <TrendingUp className="w-5 h-5" />
-                <div className="text-sm opacity-75">Longest Game</div>
-              </div>
-              <div className="text-3xl font-bold">
-                {globalStats.longestGame} rounds
-              </div>
-            </div>
-
-            <div className="bg-white text-black rounded-lg p-6 border-2 border-black">
-              <div className="flex items-center gap-2 mb-2">
-                <Users className="w-5 h-5" />
-                <div className="text-sm opacity-75">Active Games</div>
-              </div>
-              <div className="text-3xl font-bold">
-                {globalStats.activeGames}
-              </div>
-            </div>
+          <div className="flex flex-wrap items-start gap-3">
+            <Link to="/new-game" className="btn btn-primary btn-lg">
+              Start a new game
+            </Link>
+            <JoinByCode />
           </div>
         </div>
-      </div>
 
-      {/* Content Sections */}
-      <div className="max-w-6xl mx-auto px-8 py-12 space-y-8">
-        {/* Player Personal Stats */}
-        {!loadingPlayerStats && playerStats && (
-          <section className="card bg-black text-white p-6 border-4 border-black">
-            <div className="flex items-center gap-3 mb-4">
-              <User className="w-8 h-8" />
-              <h2 className="text-3xl font-bold">Your Stats</h2>
-            </div>
+        <BlackCard
+          text="Nothing ruins a dinner party like _."
+          answers={[favourite ?? "Reading the rules out loud."]}
+          className="min-h-80 -rotate-2 p-8 text-3xl leading-tight sm:min-h-96 sm:text-4xl sm:leading-tight"
+        />
+      </main>
 
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <div className="bg-white text-black rounded-lg p-4 border-2 border-black">
-                <div className="text-sm opacity-75 mb-1">Games Played</div>
-                <div className="text-2xl font-bold">
-                  {playerStats.gamesPlayed}
-                </div>
-              </div>
+      {stats?.me && (
+        <p className="max-w-2xl text-2xl leading-snug font-bold">
+          {stats.me.name}, you've won {stats.me.totalScore}{" "}
+          {stats.me.totalScore === 1 ? "round" : "rounds"} in{" "}
+          {stats.me.gamesPlayed} {stats.me.gamesPlayed === 1 ? "game" : "games"}
+          . That puts you at number {stats.me.rank}.
+        </p>
+      )}
 
-              <div className="bg-white text-black rounded-lg p-4 border-2 border-black">
-                <div className="text-sm opacity-75 mb-1">Total Points</div>
-                <div className="text-2xl font-bold">
-                  {playerStats.totalScore}
-                </div>
-              </div>
+      {stats && stats.topCards.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-3xl font-black">Cards that keep winning</h2>
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+            {stats.topCards.map((card) => (
+              <li
+                key={card.id}
+                className={`${whiteCardClass(card.text)} flex min-h-44 flex-col justify-between gap-4`}
+              >
+                {card.text}
+                <span className="text-sm font-medium">
+                  Won {card.timesWon} of {card.timesPlayed}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-              <div className="bg-white text-black rounded-lg p-4 border-2 border-black">
-                <div className="text-sm opacity-75 mb-1">Rounds Won</div>
-                <div className="text-2xl font-bold">
-                  {playerStats.roundsWon}
-                </div>
-              </div>
-
-              <div className="bg-white text-black rounded-lg p-4 border-2 border-black">
-                <div className="text-sm opacity-75 mb-1">Avg Score</div>
-                <div className="text-2xl font-bold">
-                  {playerStats.averageScore.toFixed(1)}
-                </div>
-              </div>
-
-              <div className="bg-white text-black rounded-lg p-4 border-2 border-black">
-                <div className="text-sm opacity-75 mb-1">Global Rank</div>
-                <div className="text-2xl font-bold">
-                  {playerStats.rank ? `#${playerStats.rank}` : "N/A"}
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <div className="grid lg:grid-cols-2 gap-8">
-          {/* Global Leaderboard */}
-          <section>
-            <div className="flex items-center gap-3 mb-6">
-              <Trophy className="w-8 h-8" />
-              <h2 className="text-3xl font-bold">Funniest Players</h2>
-            </div>
-
-            {topPlayers.length === 0 ? (
-              <div className="card bg-white border-2 border-black p-8 text-center">
-                <p className="text-base-content/60">
-                  No games played yet. Be the first!
-                </p>
-              </div>
-            ) : (
-              <div className="grid gap-3">
-                {topPlayers.map((player, index) => (
-                  <div
-                    key={player.name}
-                    className={`card p-4 flex flex-row items-center justify-between border-2 min-h-20 ${
-                      index === 0
-                        ? "bg-black text-white border-black"
-                        : "bg-white text-black border-black"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="text-2xl font-bold">#{index + 1}</div>
-                      <div>
-                        <div className="font-semibold">{player.name}</div>
-                        <div
-                          className={`text-xs ${index === 0 ? "opacity-75" : "opacity-60"}`}
-                        >
-                          {player.gamesPlayed} game
-                          {player.gamesPlayed !== 1 ? "s" : ""} •{" "}
-                          {player.averageScore.toFixed(1)} avg
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {index === 0 && <Trophy className="w-5 h-5" />}
-                      <div className="text-xl font-bold">
-                        {player.totalScore}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Top Winning Cards */}
-          <section>
-            <div className="flex items-center gap-3 mb-6">
-              <Target className="w-8 h-8" />
-              <h2 className="text-3xl font-bold">Most Winning Cards</h2>
-            </div>
-
-            {topCards.length === 0 ? (
-              <div className="card bg-white border-2 border-black p-8 text-center">
-                <p className="text-base-content/60">
-                  No card stats yet. Start playing to see what wins!
-                </p>
-              </div>
-            ) : (
-              <div className="grid gap-3">
-                {topCards.map((card, index) => {
-                  const isFirst = index === 0;
-                  return (
-                    <div
-                      key={card.id}
-                      className={`card p-4 flex flex-row items-center justify-between border-2 min-h-20 ${
-                        isFirst
-                          ? "bg-black text-white border-black"
-                          : "bg-white text-black border-black"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div className="text-2xl font-bold">#{index + 1}</div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm italic line-clamp-1">
-                            "{card.text}"
-                          </div>
-                          <div
-                            className={`text-xs ${isFirst ? "opacity-75" : "opacity-60"}`}
-                          >
-                            Played: {card.timesPlayed} • Win Rate:{" "}
-                            {(card.winRate * 100).toFixed(0)}%
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {isFirst && <Trophy className="w-5 h-5" />}
-                        <div className="text-xl font-bold">{card.timesWon}</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+      {stats && stats.topPlayers.length > 0 && (
+        <div className="grid gap-10 md:grid-cols-2">
+          <Ranking
+            title="Funniest people"
+            rows={stats.topPlayers.map((player) => ({
+              id: player.name,
+              name: player.name,
+              detail: `${player.gamesPlayed} ${player.gamesPlayed === 1 ? "game" : "games"}`,
+              score: player.totalScore,
+            }))}
+          />
+          {stats.topBots.length > 0 && (
+            <Ranking
+              title="Funniest bots"
+              rows={stats.topBots.map((bot) => ({
+                id: bot.id,
+                name: bot.name,
+                detail: `${bot.personality}, wins ${Math.round((bot.wins / bot.submissions) * 100)}%`,
+                score: bot.wins,
+              }))}
+            />
+          )}
         </div>
-      </div>
+      )}
 
-      {/* Fixed Bottom Toolbar with New Game Button */}
-      <div className="fixed bottom-0 left-0 right-0 bg-base-100 border-t z-30">
-        <div className="max-w-6xl mx-auto px-8 py-4 flex justify-center">
-          <Link to="/new-game" className="btn btn-primary btn-lg rounded-sm">
-            <Zap className="w-5 h-5" />
-            Start New Game
-          </Link>
-        </div>
-      </div>
+      {stats && stats.totalGames > 0 && (
+        <p>
+          {stats.totalRounds.toLocaleString()} rounds played over{" "}
+          {stats.totalGames.toLocaleString()} games so far.
+        </p>
+      )}
     </div>
+  );
+}
+
+function JoinByCode() {
+  const convex = useConvex();
+  const navigate = Route.useNavigate();
+  const [code, setCode] = useState("");
+  const [notFound, setNotFound] = useState(false);
+  const { run, pending, error } = useRun();
+
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(async () => {
+          const slug = await convex.query(api.game.findGameByCode, { code });
+          setNotFound(!slug);
+          if (slug) navigate({ to: "/game/$slug", params: { slug } });
+        });
+      }}
+    >
+      <div className="join">
+        <input
+          className="input input-lg join-item w-40 uppercase placeholder:normal-case"
+          aria-label="Game code"
+          placeholder="Game code"
+          value={code}
+          maxLength={6}
+          required
+          autoComplete="off"
+          onChange={(event) => setCode(event.target.value)}
+        />
+        <button
+          type="submit"
+          className="btn btn-lg join-item border-black bg-white"
+          disabled={pending}
+        >
+          Join
+        </button>
+      </div>
+      <ErrorNote>
+        {error ?? (notFound ? "No game has that code. Check it again." : null)}
+      </ErrorNote>
+    </form>
+  );
+}
+
+function Ranking({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: { id: string; name: string; detail: string; score: number }[];
+}) {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-3xl font-black">{title}</h2>
+      <ol className="divide-y-2 divide-black border-y-2 border-black">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-baseline gap-4 py-3">
+            <span className="w-10 text-2xl font-black tabular-nums">
+              {row.score}
+            </span>
+            <span className="flex-1 text-lg font-bold">{row.name}</span>
+            <span className="text-sm">{row.detail}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
