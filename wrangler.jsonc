@@ -4,6 +4,10 @@
   // BigThumb Digital
   "account_id": "1fcafd48401ed7efd05f93ed4e93dc1e",
   "compatibility_date": "2026-12-01",
+  // Cloudflare creates the DNS record and certificate for a custom domain.
+  "routes": [{ "pattern": "cah.bigthumb.digital", "custom_domain": true }],
+  // Keeps links to the first address working.
+  "workers_dev": true,
   "assets": {
     "directory": "./dist",
     // Links like /game/some-slug are routes in the app, not files.
