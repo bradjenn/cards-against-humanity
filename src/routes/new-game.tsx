@@ -30,8 +30,7 @@ const PLACES = [
   {
     videoCall: true,
     label: "On a video call",
-    detail:
-      "Everyone's faces stay above the cards. Best with up to 8 people, and headphones.",
+    detail: "Best with up to 8 people, all wearing headphones.",
   },
 ];
 
@@ -124,15 +123,15 @@ function NewGamePage() {
         });
       }}
     >
-      {/* Stays beside the long list of packs, and scrolls if it doesn't fit. */}
-      <div className="space-y-8 lg:sticky lg:top-0 lg:-mx-4 lg:max-h-[calc(100dvh-4.9rem)] lg:overflow-y-auto lg:px-4 lg:pb-6">
-        <div className="lg:sticky lg:top-0 lg:z-10 lg:-mx-4 lg:bg-black lg:px-4 lg:pt-6 lg:pb-2">
+      {/* Stays beside the packs. Kept short, so it only scrolls in a low window. */}
+      <div className="space-y-8 lg:sticky lg:top-0 lg:-mx-4 lg:space-y-3 lg:max-h-[calc(100dvh-4.9rem)] lg:overflow-y-auto lg:px-4 lg:pb-4">
+        <div className="lg:sticky lg:top-0 lg:z-10 lg:-mx-4 lg:bg-black lg:px-4 lg:pt-4">
           <BackLink />
           <h1 className="mt-1 text-4xl font-bold">New game</h1>
         </div>
 
-        <label className="block space-y-2">
-          <span className="block font-bold">Your name</span>
+        <label className="block space-y-2 lg:flex lg:items-center lg:space-y-0">
+          <span className="block font-bold lg:w-24 lg:shrink-0">Your name</span>
           <input
             className="input w-full"
             value={name}
@@ -143,8 +142,10 @@ function NewGamePage() {
         </label>
 
         <fieldset>
-          <legend className="mb-2 font-bold">Where is everyone?</legend>
-          <div className="field grid grid-cols-2 p-1">
+          <legend className="mb-2 font-bold lg:float-left lg:mt-1 lg:mb-0 lg:w-24 lg:leading-snug">
+            Where is everyone?
+          </legend>
+          <div className="field grid grid-cols-2 p-1 lg:ml-24">
             {PLACES.map((place) => (
               <label
                 key={place.label}
@@ -164,14 +165,16 @@ function NewGamePage() {
               </label>
             ))}
           </div>
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-2 text-sm text-muted lg:mt-1">
             {PLACES.find((place) => place.videoCall === videoCall)?.detail}
           </p>
         </fieldset>
 
         <fieldset>
-          <legend className="mb-2 font-bold">Play to</legend>
-          <div className="field grid grid-cols-4 p-1">
+          <legend className="mb-2 font-bold lg:float-left lg:mb-0 lg:leading-12">
+            Play to
+          </legend>
+          <div className="field grid grid-cols-4 p-1 lg:ml-24">
             {LENGTHS.map(({ score, label }) => (
               <label
                 key={label}
@@ -198,7 +201,7 @@ function NewGamePage() {
           <ul className="divide-y divide-line rounded-2xl bg-surface">
             {HOUSE_RULES.map((rule) => (
               <li key={rule.key}>
-                <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
+                <label className="flex cursor-pointer items-center gap-3 px-4 py-3 lg:py-1">
                   <input
                     type="checkbox"
                     role="switch"
@@ -216,7 +219,9 @@ function NewGamePage() {
                   />
                   <span className="flex-1 leading-snug">
                     <span className="block font-bold">{rule.name}</span>
-                    <span className="text-sm text-muted">{rule.detail}</span>
+                    <span className="block text-sm leading-snug text-muted">
+                      {rule.detail}
+                    </span>
                   </span>
                 </label>
               </li>

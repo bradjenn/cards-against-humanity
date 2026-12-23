@@ -17,20 +17,19 @@ export const HOUSE_RULES = [
   {
     key: "happyEnding",
     name: "Happy Ending",
-    detail: "The last round is always the haiku. Read them dramatically.",
+    detail: "The last round is the haiku. Read it dramatically.",
     isDefault: true,
   },
   {
     key: "neverHaveIEver",
     name: "Never Have I Ever",
-    detail:
-      "Swap a card you don't understand, but your ignorance is announced to everyone.",
+    detail: "Swap a card you don't get. Everyone will be told.",
     isDefault: true,
   },
   {
     key: "rebooting",
     name: "Rebooting the Universe",
-    detail: "Trade a point for as many new white cards as you like.",
+    detail: "Trade a point for as many new cards as you like.",
     isDefault: false,
   },
   {
@@ -42,8 +41,7 @@ export const HOUSE_RULES = [
   {
     key: "rando",
     name: "Rando Cardrissian",
-    detail:
-      "An imaginary player adds a random card every round. If he wins, you should all be ashamed.",
+    detail: "Plays random cards. If he wins, be ashamed.",
     isDefault: false,
   },
   {
