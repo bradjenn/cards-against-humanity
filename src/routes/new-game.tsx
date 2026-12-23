@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BackLink } from "@/components/BackLink";
 import { ErrorNote, Loading } from "@/components/Notice";
 import {
@@ -42,6 +42,8 @@ function NewGamePage() {
     HOUSE_RULES.filter((rule) => rule.isDefault).map((rule) => rule.key),
   );
   const [search, setSearch] = useState("");
+  const [tab, setTab] = useState("Official");
+  const packList = useRef<HTMLFieldSetElement>(null);
 
   if (!packs) return <Loading>Fetching the packs…</Loading>;
 
@@ -59,13 +61,16 @@ function NewGamePage() {
     );
   // Before the official packs are marked there's nothing to tell apart.
   const hasOfficial = packs.some((pack) => pack.official);
-  const groups = [
-    { title: "Official packs", packs: matches.filter((p) => p.official) },
-    {
-      title: hasOfficial ? "Made by fans" : "Card packs",
-      packs: matches.filter((p) => !p.official),
-    },
-  ].filter((group) => group.packs.length > 0);
+  const tabs = [
+    { title: "Official", packs: matches.filter((pack) => pack.official) },
+    { title: "Made by fans", packs: matches.filter((pack) => !pack.official) },
+  ];
+  const shown = hasOfficial
+    ? (tabs.find(({ title }) => title === tab)?.packs ?? [])
+    : matches;
+  const shownIds = shown.map((pack) => pack.id as string);
+  const chosenCount = shownIds.filter((id) => selectedIds.includes(id)).length;
+  const hasAll = chosenCount === shown.length;
   const white = selected.reduce((sum, pack) => sum + pack.white_card_count, 0);
   const black = selected.reduce((sum, pack) => sum + pack.black_card_count, 0);
 
@@ -77,9 +82,15 @@ function NewGamePage() {
     );
   }
 
+  /** A different list starts from its top, not from where the last one was. */
+  function showTop() {
+    const list = packList.current;
+    if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView();
+  }
+
   return (
     <form
-      className="mx-auto max-w-lg space-y-8 px-5 pt-3 pb-40 lg:grid lg:max-w-7xl lg:grid-cols-[25rem_minmax(0,1fr)] lg:items-start lg:gap-x-12 lg:space-y-0 lg:px-12 lg:pt-6 lg:pb-32"
+      className="mx-auto max-w-lg space-y-8 px-5 pt-3 pb-40 lg:grid lg:max-w-7xl lg:grid-cols-[25rem_minmax(0,1fr)] lg:items-start lg:gap-x-12 lg:space-y-0 lg:px-12 lg:pt-0 lg:pb-[4.9rem]"
       onSubmit={(event) => {
         event.preventDefault();
         void run(async () => {
@@ -98,8 +109,8 @@ function NewGamePage() {
       }}
     >
       {/* Stays beside the long list of packs, and scrolls if it doesn't fit. */}
-      <div className="space-y-8 lg:sticky lg:top-6 lg:-mx-4 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:px-4 lg:pb-2">
-        <div>
+      <div className="space-y-8 lg:sticky lg:top-0 lg:-mx-4 lg:max-h-[calc(100dvh-4.9rem)] lg:overflow-y-auto lg:px-4 lg:pb-6">
+        <div className="lg:sticky lg:top-0 lg:z-10 lg:-mx-4 lg:bg-black lg:px-4 lg:pt-6 lg:pb-2">
           <BackLink />
           <h1 className="mt-1 text-4xl font-bold">New game</h1>
         </div>
@@ -117,26 +128,15 @@ function NewGamePage() {
 
         <fieldset>
           <legend className="mb-2 font-bold">Play to</legend>
-          <div className="field grid grid-cols-4 p-1">
-            {LENGTHS.map(({ score, label }) => (
-              <label
-                key={label}
-                className={cn(
-                  "grid cursor-pointer place-items-center rounded-xl text-sm font-bold has-focus-visible:outline-3",
-                  targetScore === score && "bg-white text-black",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="target"
-                  className="sr-only"
-                  checked={targetScore === score}
-                  onChange={() => setTargetScore(score)}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
+          <Segments
+            name="target"
+            options={LENGTHS.map(({ score, label }) => ({
+              value: score,
+              label,
+            }))}
+            value={targetScore}
+            onChange={setTargetScore}
+          />
         </fieldset>
 
         <fieldset>
@@ -171,71 +171,91 @@ function NewGamePage() {
         </fieldset>
       </div>
 
-      <div className="space-y-6 lg:pt-3">
-        {packs.length === 0 ? (
-          <p className="font-bold">
-            There are no packs yet. Run <code>npm run convex:seed</code> to add
-            the starter pack.
-          </p>
-        ) : (
+      <fieldset ref={packList} className="lg:pb-6">
+        <legend className="sr-only">Card packs</legend>
+        <div className="sticky top-0 z-10 space-y-3 bg-black pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 lg:pt-6">
           <input
             type="search"
             className="input w-full"
             aria-label="Search packs"
             placeholder={`Search ${packs.length} packs`}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              showTop();
+            }}
           />
+          {hasOfficial && (
+            <div role="radiogroup" aria-label="Kind of pack">
+              <Segments
+                name="tab"
+                options={tabs.map(({ title, packs }) => ({
+                  value: title,
+                  label: title,
+                  count: packs.length,
+                }))}
+                value={tab}
+                onChange={(title) => {
+                  setTab(title);
+                  showTop();
+                }}
+              />
+            </div>
+          )}
+          {shown.length > 0 && (
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted">{chosenCount} chosen</p>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm -mr-3"
+                onClick={() => toggleAll(shownIds, !hasAll)}
+              >
+                {hasAll ? "Clear" : "Select"} all {shown.length}
+              </button>
+            </div>
+          )}
+        </div>
+        {packs.length === 0 ? (
+          <p className="font-bold">
+            There are no packs yet. Run <code>npm run convex:seed</code> to add
+            the starter pack.
+          </p>
+        ) : shown.length === 0 ? (
+          <p className="pt-2 font-bold">
+            {matches.length > 0
+              ? `Nothing here matches "${search}". Try the other tab.`
+              : `No pack matches "${search}".`}
+          </p>
+        ) : (
+          <ul className="divide-y divide-white/15 rounded-2xl bg-surface xl:grid xl:grid-cols-2">
+            {shown.map((pack) => (
+              <li key={pack.id}>
+                <label className="flex h-full min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm checkbox-primary"
+                    checked={selectedIds.includes(pack.id)}
+                    onChange={(event) =>
+                      toggleAll([pack.id], event.target.checked)
+                    }
+                  />
+                  <span className="flex-1 leading-tight">{pack.name}</span>
+                  <span className="text-sm text-muted tabular-nums">
+                    {pack.white_card_count + pack.black_card_count}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
         )}
-        {packs.length > 0 && groups.length === 0 && (
-          <p className="font-bold">No pack matches "{search}".</p>
-        )}
-        {groups.map((group) => {
-          const ids = group.packs.map((pack) => pack.id as string);
-          const hasAll = ids.every((id) => selectedIds.includes(id));
-          return (
-            <fieldset key={group.title}>
-              <legend className="sr-only">{group.title}</legend>
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="font-bold tracking-normal">{group.title}</h2>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm -mr-3"
-                  onClick={() => toggleAll(ids, !hasAll)}
-                >
-                  {hasAll ? "Clear" : "Select"} all {ids.length}
-                </button>
-              </div>
-              <ul className="divide-y divide-white/15 rounded-2xl bg-surface xl:grid xl:grid-cols-2">
-                {group.packs.map((pack) => (
-                  <li key={pack.id}>
-                    <label className="flex h-full min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
-                      <input
-                        type="checkbox"
-                        className="checkbox checkbox-sm checkbox-primary"
-                        checked={selectedIds.includes(pack.id)}
-                        onChange={(event) =>
-                          toggleAll([pack.id], event.target.checked)
-                        }
-                      />
-                      <span className="flex-1 leading-tight">{pack.name}</span>
-                      <span className="text-sm text-muted tabular-nums">
-                        {pack.white_card_count + pack.black_card_count}
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </fieldset>
-          );
-        })}
-      </div>
+      </fieldset>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-black">
         <div className="mx-auto max-w-lg space-y-2 px-5 pt-3 pb-safe lg:max-w-7xl lg:px-12">
           <ErrorNote>{error}</ErrorNote>
           <div className="flex items-center justify-between gap-4">
             <p className="text-sm leading-tight text-muted">
+              {selected.length} {selected.length === 1 ? "pack" : "packs"}:{" "}
               {white.toLocaleString()} white and {black.toLocaleString()} black
               cards
             </p>
@@ -250,5 +270,46 @@ function NewGamePage() {
         </div>
       </div>
     </form>
+  );
+}
+
+/** A row of choices where one is always picked. */
+function Segments<Value extends string | number | null>({
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  name: string;
+  options: { value: Value; label: string; count?: number }[];
+  value: Value;
+  onChange: (value: Value) => void;
+}) {
+  return (
+    <div className="field grid auto-cols-fr grid-flow-col p-1">
+      {options.map((option) => (
+        <label
+          key={option.label}
+          className={cn(
+            "flex cursor-pointer items-center justify-center gap-1.5 rounded-xl text-sm font-bold has-focus-visible:outline-3",
+            option.value === value && "bg-white text-black",
+          )}
+        >
+          <input
+            type="radio"
+            name={name}
+            className="sr-only"
+            checked={option.value === value}
+            onChange={() => onChange(option.value)}
+          />
+          {option.label}
+          {option.count !== undefined && (
+            <span className="font-normal tabular-nums opacity-60">
+              {option.count}
+            </span>
+          )}
+        </label>
+      ))}
+    </div>
   );
 }
