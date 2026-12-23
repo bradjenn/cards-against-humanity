@@ -209,7 +209,7 @@ function NewGamePage() {
               <ul className="divide-y divide-white/15 rounded-2xl bg-surface xl:grid xl:grid-cols-2">
                 {group.packs.map((pack) => (
                   <li key={pack.id}>
-                    <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
+                    <label className="flex h-full min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
                       <input
                         type="checkbox"
                         className="checkbox checkbox-sm checkbox-primary"

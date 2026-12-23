@@ -197,7 +197,8 @@ export const getPacks = query({
     return packs
       .map((pack) => ({
         id: pack._id,
-        name: pack.name,
+        // Only for show: imports still find packs by their full name.
+        name: pack.name.replace(/^CAH: /, ""),
         official: pack.official ?? false,
         white_card_count: pack.whiteCardCount ?? 0,
         black_card_count: pack.blackCardCount ?? 0,
