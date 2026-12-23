@@ -68,7 +68,7 @@ The `game_` prefix stops a page nesting inside the lobby, which has no `<Outlet 
 
 Black and white only. The screen is the black card, white is for cards and the one button to press next. The words are official: Card Czar, not judge.
 
-- Light mode is the exact reverse. It swaps `--color-white` and `--color-black` in `styles.css`, so `bg-white` means "the card colour". Use those, `surface` and `muted`, never hex values.
+- Light mode is the exact reverse. It swaps `--color-white` and `--color-black` in `styles.css`, so `bg-white` paints black there. Only `.card-face` swaps back: cards stay white, with a black edge. Use those, `surface` and `muted`, never hex values.
 - `Fan` is every group of cards: your hand, the Czar's pile, voting, results. One motion value (`progress`) drives all card positions; don't put per-frame state in React.
 - Every swipe also works as a tap, a button and a key.
 - From 720px wide the fan holds still and the pointer moves along it instead. Only your own hand follows a hovering mouse; elsewhere that would change your pick on the way to the button.
