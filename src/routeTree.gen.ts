@@ -9,20 +9,20 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as NewGameRouteImport } from './routes/new-game'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as NewGameRouteImport } from './routes/new-game'
 import { Route as GameSlugRouteImport } from './routes/game.$slug'
 import { Route as GameSlugGameOverRouteImport } from './routes/game_.$slug.game-over'
 import { Route as GameSlugRoundRoundNumberRouteImport } from './routes/game_.$slug.round_.$roundNumber'
 
-const NewGameRoute = NewGameRouteImport.update({
-  id: '/new-game',
-  path: '/new-game',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewGameRoute = NewGameRouteImport.update({
+  id: '/new-game',
+  path: '/new-game',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GameSlugRoute = GameSlugRouteImport.update({
@@ -98,18 +98,18 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/new-game': {
-      id: '/new-game'
-      path: '/new-game'
-      fullPath: '/new-game'
-      preLoaderRoute: typeof NewGameRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/': {
       id: '/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/new-game': {
+      id: '/new-game'
+      path: '/new-game'
+      fullPath: '/new-game'
+      preLoaderRoute: typeof NewGameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/game/$slug': {
@@ -146,12 +146,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

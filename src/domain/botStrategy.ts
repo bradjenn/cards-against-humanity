@@ -1,9 +1,5 @@
 export type BotPersonality =
-  | "chaotic"
-  | "deadpan"
-  | "edgy"
-  | "literal"
-  | "wholesome";
+  "chaotic" | "deadpan" | "edgy" | "literal" | "wholesome";
 
 export interface BotCardOption {
   id: string;

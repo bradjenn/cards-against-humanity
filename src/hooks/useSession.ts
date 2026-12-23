@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const TOKEN_KEY = "cah_token";
 const NAME_KEY = "cah_name";
@@ -19,19 +19,10 @@ export function saveName(name: string) {
   window.localStorage.setItem(NAME_KEY, name.trim());
 }
 
-/** This browser's private seat key and last used name. Null until mounted. */
+/** This browser's private seat key and last used name. */
 export function useSession() {
-  const [session, setSession] = useState<{
-    token: string;
-    name: string;
-  } | null>(null);
-
-  useEffect(() => {
-    setSession({
-      token: loadToken(),
-      name: window.localStorage.getItem(NAME_KEY) ?? "",
-    });
-  }, []);
-
-  return session;
+  return useState(() => ({
+    token: loadToken(),
+    name: window.localStorage.getItem(NAME_KEY) ?? "",
+  }))[0];
 }

@@ -1,8 +1,9 @@
 ---
+
 name: convex-setup-auth
 description:
-  Sets up Convex auth, identity mapping, and access control. Use for login, auth
-  providers, users tables, protected functions, or roles in a Convex app.
+Sets up Convex auth, identity mapping, and access control. Use for login, auth
+providers, users tables, protected functions, or roles in a Convex app.
 ---
 
 # Convex Authentication Setup

@@ -1,9 +1,8 @@
-import viteTsConfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
-// Separate from vite.config.ts so tests don't boot the Start and Nitro servers.
+// Separate from vite.config.ts so tests don't regenerate the route tree.
 export default defineConfig({
-  plugins: [viteTsConfigPaths({ projects: ["./tsconfig.json"] })],
+  resolve: { tsconfigPaths: true },
   test: {
     include: ["src/**/*.test.ts", "convex/**/*.test.ts"],
     environment: "edge-runtime",
