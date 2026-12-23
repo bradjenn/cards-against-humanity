@@ -13,7 +13,8 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top))] max-w-lg flex-col pb-safe lg:max-w-7xl lg:px-8">
+    <div className="relative mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top))] max-w-lg flex-col pb-safe lg:max-w-7xl lg:px-8">
+      <ModeButton className="absolute top-3 right-3" />
       <main className="flex flex-1 flex-col gap-6 px-5 pt-8 pb-4 lg:grid lg:grid-cols-[1fr_24rem] lg:content-center lg:gap-x-12">
         <h1 className="text-[min(18vw,5.5rem)] leading-[0.92] font-bold lg:row-span-2 lg:text-[min(11.5vw,24dvh,11rem)]">
           Cards
@@ -31,13 +32,10 @@ function HomePage() {
             Start a new game
           </Link>
           <JoinByCode />
-          <div className="grid grid-cols-2 gap-2">
-            <Link to="/stats" className="btn btn-ghost">
-              <ChartNoAxesColumn size={18} />
-              Stats
-            </Link>
-            <ModeButton className="btn-ghost" />
-          </div>
+          <Link to="/stats" className="btn btn-ghost btn-block">
+            <ChartNoAxesColumn size={18} />
+            Stats
+          </Link>
         </div>
       </main>
 

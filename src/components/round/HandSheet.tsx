@@ -90,7 +90,7 @@ export function HandSheet({
           </p>
           {canTrade && (
             <>
-              <ul className="divide-y divide-white/15 rounded-2xl bg-base-200">
+              <ul className="divide-y divide-line rounded-2xl bg-base-200">
                 {hand.map((card) => (
                   <li key={card.id}>
                     <label className="flex cursor-pointer items-center gap-3 px-4 py-3">

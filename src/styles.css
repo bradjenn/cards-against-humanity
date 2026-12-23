@@ -47,6 +47,8 @@
   --noise: 0;
 }
 
+@custom-variant light (&:where([data-mode="light"] *));
+
 /* Tall enough as well as wide enough for the biggest black card text. */
 @custom-variant roomy (@media (width >= 80rem) and (height >= 48rem));
 
@@ -54,21 +56,36 @@
   --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --color-surface: #1c1c1e;
   --color-muted: #a1a1a6;
+  --color-line: rgb(255 255 255 / 0.15);
 }
 
-/* The exact reverse: "white" paints black and "black" paints white, so every
-   screen works in both modes without knowing which one it's in. */
+/* The reverse: "white" paints black and "black" paints white, so every screen
+   works in both modes without knowing which one it's in. Like the real site,
+   there are no greys: what's a grey box in the dark is an outlined one here. */
 :root[data-mode="light"] {
   color-scheme: light;
   --color-white: #000;
   --color-black: #fff;
-  --color-surface: #f2f2f2;
-  --color-muted: #636363;
-  --color-base-100: #f2f2f2;
-  --color-base-200: #e6e6e6;
-  --color-base-300: #d4d4d4;
-  --color-secondary: #e6e6e6;
-  --color-neutral: #e6e6e6;
+  --color-surface: #fff;
+  --color-muted: #000;
+  --color-line: #000;
+  --color-base-100: #fff;
+  --color-base-200: #fff;
+  --color-base-300: #fff;
+  --color-secondary: #fff;
+  --color-neutral: #fff;
+}
+
+/* In a layer, so a box that joins another can drop the edge between them. */
+@layer components {
+  :root[data-mode="light"] :is(.bg-surface, .bg-base-200) {
+    border: 2px solid #000;
+  }
+}
+
+/* Behind anything that covers the page. Dark in both modes. */
+.scrim {
+  background: rgb(0 0 0 / 0.6);
 }
 
 /* Confetti is drawn white, on a canvas of its own. */
@@ -153,6 +170,15 @@ label,
   padding-inline: 1rem;
 }
 
+:root[data-mode="light"] :is(.input, .select, .textarea, .field) {
+  border: 2px solid #000;
+  background-color: #fff;
+}
+
+:root[data-mode="light"] .btn-secondary:not(:disabled) {
+  box-shadow: inset 0 0 0 2px #000;
+}
+
 .toggle:checked {
   background: var(--color-white);
   border-color: var(--color-white);
@@ -204,7 +230,7 @@ label,
 }
 
 /* A white card is white in both modes, so it needs an edge on a white table. */
-:root[data-mode="light"] .card-face {
+:root[data-mode="light"] :is(.card-face, .paper) {
   --color-white: #fff;
   --color-black: #000;
   box-shadow: 0 0 0 2px #000;

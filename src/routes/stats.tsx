@@ -90,7 +90,7 @@ function Ranking({
   return (
     <section className="space-y-3 px-5">
       <h2 className="text-2xl font-bold">{title}</h2>
-      <ol className="divide-y divide-white/15 rounded-2xl bg-surface">
+      <ol className="divide-y divide-line rounded-2xl bg-surface">
         {rows.map((row) => (
           <li key={row.id} className="flex items-baseline gap-3 px-4 py-3">
             <span className="w-9 text-xl font-bold tabular-nums">

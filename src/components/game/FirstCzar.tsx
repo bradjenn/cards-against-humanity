@@ -22,7 +22,7 @@ export function FirstCzar({
   const isMe = czar?.id === meId;
 
   return (
-    <section className="space-y-4 rounded-2xl border border-white/40 p-5">
+    <section className="space-y-4 rounded-2xl border border-white/40 light:border-2 light:border-white p-5">
       <h2 className="text-2xl leading-tight font-bold">
         Who pooped most recently?
       </h2>

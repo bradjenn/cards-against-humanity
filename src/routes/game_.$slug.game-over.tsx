@@ -2,6 +2,7 @@ import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import confetti from "canvas-confetti";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
+import { ModeButton } from "@/components/ModeButton";
 import { ErrorNote, Loading } from "@/components/Notice";
 import { useRun } from "@/hooks/useRun";
 import { useSession } from "@/hooks/useSession";
@@ -55,7 +56,8 @@ function GameOverPage() {
 
   const names = winners.map((player) => player.name).join(" and ");
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-8 px-5 pt-10 pb-safe lg:grid lg:max-w-7xl lg:grid-cols-[1fr_26rem] lg:content-center lg:gap-x-16 lg:px-12">
+    <div className="relative mx-auto flex min-h-dvh max-w-lg flex-col gap-8 px-5 pt-16 pb-safe lg:grid lg:max-w-7xl lg:grid-cols-[1fr_26rem] lg:content-center lg:gap-x-16 lg:px-12">
+      <ModeButton className="absolute top-3 right-3" />
       <div className="space-y-3 lg:row-span-2 lg:self-center">
         <h1 className="text-6xl leading-[0.95] font-bold break-words lg:text-8xl">
           {topScore === 0
@@ -71,7 +73,7 @@ function GameOverPage() {
         </p>
       </div>
 
-      <ol className="divide-y divide-white/20 border-y border-white/20">
+      <ol className="divide-y divide-line border-y border-line">
         {results.players.map((player) => (
           <li key={player.id} className="flex items-baseline gap-4 py-3">
             <span className="w-10 text-3xl font-bold tabular-nums">

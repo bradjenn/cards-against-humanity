@@ -42,9 +42,9 @@ export function WinnerBanner() {
       type="button"
       aria-label="You won this round. Close"
       onClick={() => setOpen(false)}
-      className="fixed inset-0 z-[250] grid cursor-pointer place-items-center bg-black/80 p-4"
+      className="fixed inset-0 z-[250] grid cursor-pointer place-items-center scrim p-4"
     >
-      <span className="block w-full max-w-sm -rotate-2 space-y-4 rounded-2xl bg-white p-6 text-left text-black">
+      <span className="paper block w-full max-w-sm -rotate-2 space-y-4 rounded-2xl bg-white p-6 text-left text-black">
         <span className="block text-4xl leading-none font-bold">
           You won this round
         </span>

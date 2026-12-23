@@ -152,7 +152,7 @@ function NewGamePage() {
 
         <fieldset>
           <legend className="mb-2 font-bold">House rules</legend>
-          <ul className="divide-y divide-white/15 rounded-2xl bg-surface">
+          <ul className="divide-y divide-line rounded-2xl bg-surface">
             {HOUSE_RULES.map((rule) => (
               <li key={rule.key}>
                 <label className="flex cursor-pointer items-center gap-4 px-4 py-3">
@@ -208,8 +208,8 @@ function NewGamePage() {
                   className={cn(
                     "flex h-11 cursor-pointer items-center gap-2 rounded-t-2xl px-4 font-bold -outline-offset-3 has-focus-visible:outline-3",
                     title === tab
-                      ? "bg-surface"
-                      : "bg-surface/60 text-muted hover:text-white",
+                      ? "bg-surface light:bg-white light:text-black"
+                      : "bg-surface/60 text-muted hover:text-white light:border-2 light:border-b-0",
                   )}
                 >
                   <input
@@ -223,7 +223,7 @@ function NewGamePage() {
                     }}
                   />
                   {title}
-                  <span className="text-sm font-normal text-muted tabular-nums">
+                  <span className="text-sm font-normal text-muted tabular-nums light:text-current">
                     {packs.length}
                   </span>
                 </label>
@@ -236,7 +236,7 @@ function NewGamePage() {
               "flex min-h-12 items-center justify-between gap-4 bg-surface px-4",
               hasOfficial ? "rounded-tr-2xl" : "mt-4 rounded-t-2xl",
               shown.length > 0
-                ? "border-b border-white/15"
+                ? "border-b border-b-line light:border-b"
                 : "rounded-b-2xl py-3",
             )}
           >
@@ -263,7 +263,7 @@ function NewGamePage() {
           </div>
         </div>
         {shown.length > 0 && (
-          <ul className="divide-y divide-white/15 rounded-b-2xl bg-surface xl:grid xl:grid-cols-2">
+          <ul className="divide-y divide-line rounded-b-2xl bg-surface light:border-t-0 xl:grid xl:grid-cols-2">
             {shown.map((pack) => (
               <li key={pack.id}>
                 <label className="flex h-full min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
@@ -286,7 +286,7 @@ function NewGamePage() {
         )}
       </fieldset>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-black">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-black">
         <div className="mx-auto max-w-lg space-y-2 px-5 pt-3 pb-safe lg:max-w-7xl lg:px-12">
           <ErrorNote>{error}</ErrorNote>
           <div className="flex items-center justify-between gap-4">

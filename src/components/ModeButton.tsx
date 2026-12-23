@@ -1,27 +1,22 @@
 import { Moon, Sun } from "lucide-react";
-import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-const getMode = () => document.documentElement.dataset.mode;
-
-/** Switches between dark and light. index.html applies it, and picks the first
-    one from the device. */
+/** Switches between dark and light, on every screen. index.html applies it, and
+    picks the first one from the device. */
 export function ModeButton({ className }: { className?: string }) {
-  const [mode, setMode] = useState(getMode);
-  const isLight = mode === "light";
-
   return (
     <button
       type="button"
-      className={cn("btn", className)}
+      aria-label="Switch between light and dark"
+      className={cn("btn btn-ghost btn-square shrink-0", className)}
       onClick={() => {
+        const isLight = document.documentElement.dataset.mode === "light";
         window.localStorage.setItem("cah_mode", isLight ? "dark" : "light");
         window.dispatchEvent(new Event("cah-mode"));
-        setMode(getMode());
       }}
     >
-      {isLight ? <Moon size={18} /> : <Sun size={18} />}
-      {isLight ? "Dark mode" : "Light mode"}
+      <Sun className="light:hidden" />
+      <Moon className="hidden light:block" />
     </button>
   );
 }

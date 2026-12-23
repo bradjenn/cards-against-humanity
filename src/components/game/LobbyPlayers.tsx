@@ -36,7 +36,7 @@ export function LobbyPlayers({
       <h2 className="text-2xl font-bold">
         {players.length} {players.length === 1 ? "player" : "players"}
       </h2>
-      <ul className="divide-y divide-white/15 rounded-2xl bg-surface">
+      <ul className="divide-y divide-line rounded-2xl bg-surface">
         {players.map((player) => (
           <li
             key={player.id}

@@ -1,4 +1,5 @@
 import { Check, Crown, Ellipsis } from "lucide-react";
+import { ModeButton } from "@/components/ModeButton";
 import { cn } from "@/lib/utils";
 import type { GamePlayer, RoundPage } from "@/types/db";
 
@@ -16,11 +17,11 @@ export function PlayerStrip({
   const done = isVoting ? votedPlayerIds : submittedPlayerIds;
 
   return (
-    <header className="flex shrink-0 items-center gap-2 pt-2 pl-4 lg:row-span-3 lg:grid lg:grid-cols-[1fr_auto] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-y-4 lg:border-r lg:border-white/15 lg:p-5">
+    <header className="flex shrink-0 items-center gap-2 pt-2 pl-4 lg:row-span-3 lg:grid lg:grid-cols-[1fr_auto] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-y-4 lg:border-r lg:border-line lg:p-5">
       <h1 className="sr-only lg:not-sr-only lg:text-2xl lg:font-bold">
         Round {round.round_number}
       </h1>
-      <ul className="relative flex flex-1 gap-4 overflow-x-auto overscroll-x-contain py-1 scrollbar-none lg:col-span-2 lg:row-start-2 lg:self-stretch lg:flex-col lg:gap-0 lg:divide-y lg:divide-white/15 lg:overflow-x-hidden lg:overflow-y-auto">
+      <ul className="relative flex flex-1 gap-4 overflow-x-auto overscroll-x-contain py-1 scrollbar-none lg:col-span-2 lg:row-start-2 lg:self-stretch lg:flex-col lg:gap-0 lg:divide-y lg:divide-line lg:overflow-x-hidden lg:overflow-y-auto">
         {players.map((player) => (
           <li
             key={player.id}
@@ -49,14 +50,17 @@ export function PlayerStrip({
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        className="btn btn-ghost btn-square shrink-0 lg:col-start-2 lg:row-start-1 lg:-mr-2"
-        aria-label="Game menu"
-        onClick={onOpenMenu}
-      >
-        <Ellipsis />
-      </button>
+      <div className="flex shrink-0 lg:col-start-2 lg:row-start-1 lg:-mr-2">
+        <ModeButton />
+        <button
+          type="button"
+          className="btn btn-ghost btn-square"
+          aria-label="Game menu"
+          onClick={onOpenMenu}
+        >
+          <Ellipsis />
+        </button>
+      </div>
       <p className="hidden text-sm text-muted lg:col-span-2 lg:block">
         {game.target_score
           ? `First to ${game.target_score} points`

@@ -46,7 +46,7 @@ export function Sheet({
             type="button"
             tabIndex={-1}
             aria-label="Close"
-            className="absolute inset-0 bg-black/60"
+            className="scrim absolute inset-0"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

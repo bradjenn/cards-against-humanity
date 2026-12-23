@@ -15,9 +15,8 @@ test("switches to light mode and remembers it", async ({ page }) => {
     "background-color",
     "rgb(0, 0, 0)",
   );
-  await page.getByRole("button", { name: "Light mode" }).click();
+  await page.getByRole("button", { name: /light and dark/ }).click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Dark mode" })).toBeVisible();
   await expect(page.locator("html")).toHaveCSS(
     "background-color",
     "rgb(255, 255, 255)",
