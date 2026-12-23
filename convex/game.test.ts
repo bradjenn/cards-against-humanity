@@ -143,6 +143,91 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("the video call", () => {
+  it("connects callers without showing anyone else how", async () => {
+    const { t } = setup();
+    const packId = await t.run((ctx) =>
+      ctx.db.insert("packs", { name: "Test" }),
+    );
+    await t.mutation(api.game.createGame, {
+      slug: "test",
+      packs: [packId],
+      hostName: "ann",
+      token: "ann",
+      targetScore: null,
+      houseRules: [],
+      videoCall: true,
+    });
+    const lobby = () =>
+      t.query(api.game.getLobby, { slug: "test", token: "ann" });
+    const gameId = (await lobby())?.game.id as Id<"games">;
+    for (const name of ["bob", "cat"]) {
+      await t.mutation(api.game.joinGame, { gameId, name, token: name });
+    }
+    const join = (token: string) =>
+      t.mutation(api.call.joinCall, { gameId, token, cameraOff: false });
+    const call = (token: string) =>
+      t.query(api.call.getCall, { gameId, token });
+
+    await expect(join("stranger")).rejects.toThrow("not in this game");
+    const [ann, bob] = [await join("ann"), await join("bob")];
+    await join("cat");
+    const send = (token: string, from: typeof ann, description: string) =>
+      t.mutation(api.call.sendSignal, {
+        gameId,
+        token,
+        from,
+        to: bob,
+        description,
+      });
+    await send("ann", ann, "first");
+    await send("ann", ann, "second");
+    // Cat can see Ann's id, but can't speak for her.
+    await send("cat", ann, "forged");
+
+    expect((await call("bob"))?.signals).toEqual([
+      { from: ann, description: "second" },
+    ]);
+    expect((await call("cat"))?.signals).toEqual([]);
+    expect(await call("stranger")).toBeNull();
+
+    await t.mutation(api.call.setCameraOff, {
+      gameId,
+      token: "ann",
+      cameraOff: true,
+    });
+    expect(
+      (await call("bob"))?.callers.filter((c) => c.camera_off),
+    ).toMatchObject([{ id: ann }]);
+
+    // Joining from a second tab takes over from the first.
+    const moved = await join("ann");
+    await t.mutation(api.call.leaveCall, { gameId, token: "ann", id: ann });
+    expect((await call("bob"))?.callers.map((c) => c.id)).toContain(moved);
+    expect((await call("bob"))?.signals).toEqual([]);
+
+    const bobId = (await lobby())?.players.find((p) => p.name === "bob")?.id;
+    await t.mutation(api.game.removePlayer, {
+      gameId,
+      token: "ann",
+      playerId: bobId as Id<"gamePlayers">,
+    });
+    expect((await call("ann"))?.callers).toHaveLength(2);
+  });
+
+  it("stays out of games in one room", async () => {
+    const { t, addPack, create } = setup();
+    const gameId = await create([await addPack(1, [1])], []);
+    await expect(
+      t.mutation(api.call.joinCall, {
+        gameId,
+        token: "ann",
+        cameraOff: false,
+      }),
+    ).rejects.toThrow("no video call");
+  });
+});
+
 describe("a round between people", () => {
   it("keeps answers anonymous, enforces roles, and ends at the target", async () => {
     const { t, addPack, create, page, play, reveal, status } = setup();

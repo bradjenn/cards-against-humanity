@@ -36,6 +36,8 @@ Convex requires `VITE_CONVEX_URL`. AI bots also need `AI_JUDGE_ENABLED=true` and
 - `convex/rounds.ts` - every round transition, shared by people and bots.
 - `convex/bots.ts` - scheduled bot turns, plus optional AI actions.
 - `convex/botProfiles.ts`, `convex/rosterBots.ts` - bot personas, stats, and memories.
+- `convex/seats.ts` - turns a token into a player.
+- `convex/call.ts` - who is in the video call, and the messages that connect them.
 - `convex/stats.ts` - the stats page.
 - `convex/seed.ts` - card imports. Internal, so run them with `npx convex run`.
 
@@ -48,6 +50,7 @@ Convex requires `VITE_CONVEX_URL`. AI bots also need `AI_JUDGE_ENABLED=true` and
 - **Bots run on the server.** `startNextRound` and `wakeBots` schedule them. Never drive a bot from the client. Every AI turn schedules a free fallback too, and `claimAiCall` caps spending per game and per day.
 - **Bots learn only from people.** `cardStats.taste` counts rounds a person decided. Counting bot verdicts would have them learn their own taste.
 - **A round must always be able to finish.** Leaving goes through `removePlayer`, which passes on hosting and judging. `rounds.judgeId` is null when God Is Dead and the table votes. Rando is a player with no hand: never wait for him. Any player can act as host while the host is offline (`requireHost`, mirrored in `usePresence`).
+- **The video call lives outside the routes.** `VideoCall` is in `__root.tsx`, so changing page or round never drops anyone. Browsers connect directly (`useCall`); Convex only passes on the connection details, which contain IP addresses, so `getCall` returns only those addressed to you.
 - Errors meant for players are `ConvexError`; `useRun` shows them.
 
 ### Routing

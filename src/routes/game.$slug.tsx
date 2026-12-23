@@ -67,6 +67,7 @@ function LobbyContent({
             {game.slug.replace(/-/g, " ")}
           </h1>
           <p className="mt-2 text-muted">
+            {game.video_call && "On a video call. "}
             {game.target_score
               ? `First to ${game.target_score} points.`
               : "No finish line. The host decides when it's over."}

@@ -23,6 +23,7 @@ import {
   inferBotPersonalityFromPrompt,
 } from "./botProfiles";
 import { DEFAULT_AI_CALL_LIMIT, isAiAvailable } from "./bots";
+import { hangUp } from "./call";
 import { rosterBots } from "./rosterBots";
 import {
   completeWinner,
@@ -47,6 +48,7 @@ import {
   wakeBots,
 } from "./rounds";
 import { houseRule } from "./schema";
+import { getSeat, requirePlayer } from "./seats";
 
 const MAX_WHITE_DECK = 1500;
 const MAX_BLACK_DECK = 300;
@@ -77,6 +79,7 @@ function toGame(game: Doc<"games">) {
     created_by: game.createdBy,
     house_rules: game.houseRules ?? [],
     first_czar_id: game.firstCzarId ?? null,
+    video_call: game.videoCall ?? false,
     finale: game.finale ?? null,
     ai_judging_enabled: game.aiJudgingEnabled ?? false,
     ai_call_limit: game.aiCallLimit ?? DEFAULT_AI_CALL_LIMIT,
@@ -113,33 +116,6 @@ async function getGameBySlug(ctx: QueryCtx, slug: string) {
     .query("games")
     .withIndex("by_slug", (q) => q.eq("slug", slug))
     .unique();
-}
-
-async function getSeat(
-  ctx: QueryCtx,
-  gameId: Id<"games">,
-  token: string | null,
-) {
-  // Rows without a token (bots, old games) must never match a missing one.
-  if (!token) return null;
-  return await ctx.db
-    .query("gamePlayers")
-    .withIndex("by_game_token", (q) =>
-      q.eq("gameId", gameId).eq("token", token),
-    )
-    .unique();
-}
-
-async function requirePlayer(
-  ctx: QueryCtx,
-  gameId: Id<"games">,
-  token: string,
-) {
-  const player = await getSeat(ctx, gameId, token);
-  if (!player || player.removed) {
-    throw new ConvexError("You're not in this game");
-  }
-  return player;
 }
 
 /** The host, or anyone at the table while the host is offline. */
@@ -370,7 +346,12 @@ async function insertGame(
   ctx: MutationCtx,
   settings: Pick<
     Doc<"games">,
-    "slug" | "packs" | "targetScore" | "houseRules" | "aiJudgingEnabled"
+    | "slug"
+    | "packs"
+    | "targetScore"
+    | "houseRules"
+    | "videoCall"
+    | "aiJudgingEnabled"
   >,
 ) {
   if (await getGameBySlug(ctx, settings.slug)) {
@@ -395,10 +376,11 @@ export const createGame = mutation({
     token: v.string(),
     targetScore: v.union(v.number(), v.null()),
     houseRules: v.array(houseRule),
+    videoCall: v.optional(v.boolean()),
   },
   handler: async (
     ctx,
-    { slug, packs, hostName, token, targetScore, houseRules },
+    { slug, packs, hostName, token, targetScore, houseRules, videoCall },
   ) => {
     const name = cleanText(hostName, 30);
     if (!name) throw new ConvexError("Enter your name");
@@ -409,6 +391,7 @@ export const createGame = mutation({
       packs,
       targetScore,
       houseRules,
+      videoCall,
       aiJudgingEnabled: false,
     });
     const hostId = await ctx.db.insert("gamePlayers", {
@@ -441,6 +424,7 @@ export const playAgain = mutation({
       packs: game.packs,
       targetScore: game.targetScore,
       houseRules: game.houseRules,
+      videoCall: game.videoCall,
       aiJudgingEnabled: game.aiJudgingEnabled,
     });
     for (const player of await getActivePlayers(ctx, gameId)) {
@@ -605,6 +589,7 @@ export const removePlayer = mutation({
     const player = await ctx.db.get(playerId);
     if (!player || player.gameId !== gameId || player.removed) return;
 
+    await hangUp(ctx, playerId);
     if (game.status === "LOBBY") await ctx.db.delete(playerId);
     else await ctx.db.patch(playerId, { removed: true });
 

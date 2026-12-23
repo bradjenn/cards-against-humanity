@@ -60,6 +60,8 @@ export default defineSchema({
     createdBy: v.union(v.id("gamePlayers"), v.null()),
     joinCode: v.string(),
     houseRules: v.optional(v.array(houseRule)),
+    /** Playing apart, with a video call. Otherwise everyone is in one room. */
+    videoCall: v.optional(v.boolean()),
     /** Whoever says they pooped most recently. Judges the first round. */
     firstCzarId: v.optional(v.id("gamePlayers")),
     /** The haiku round. Missing when there's no haiku card to end on. */
@@ -119,6 +121,26 @@ export default defineSchema({
   })
     .index("by_game", ["gameId"])
     .index("by_player", ["playerId"]),
+
+  // Who is in the video call. A new row, so a new id, each time someone joins.
+  callers: defineTable({
+    gameId: v.id("games"),
+    playerId: v.id("gamePlayers"),
+    /** Hidden or missing. Their video alone would just look black. */
+    cameraOff: v.optional(v.boolean()),
+  })
+    .index("by_game", ["gameId"])
+    .index("by_player", ["playerId"]),
+
+  /** How one caller's browser reaches another's. Has IP addresses in it, so
+      only ever send it to the caller it's for. */
+  callSignals: defineTable({
+    from: v.id("callers"),
+    to: v.id("callers"),
+    description: v.string(),
+  })
+    .index("by_to_from", ["to", "from"])
+    .index("by_from", ["from"]),
 
   rounds: defineTable({
     gameId: v.id("games"),

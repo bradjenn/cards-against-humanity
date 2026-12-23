@@ -10,9 +10,11 @@
 
 import type * as botProfiles from "../botProfiles.js";
 import type * as bots from "../bots.js";
+import type * as call from "../call.js";
 import type * as game from "../game.js";
 import type * as rosterBots from "../rosterBots.js";
 import type * as rounds from "../rounds.js";
+import type * as seats from "../seats.js";
 import type * as seed from "../seed.js";
 import type * as stats from "../stats.js";
 
@@ -25,9 +27,11 @@ import type {
 declare const fullApi: ApiFromModules<{
   botProfiles: typeof botProfiles;
   bots: typeof bots;
+  call: typeof call;
   game: typeof game;
   rosterBots: typeof rosterBots;
   rounds: typeof rounds;
+  seats: typeof seats;
   seed: typeof seed;
   stats: typeof stats;
 }>;

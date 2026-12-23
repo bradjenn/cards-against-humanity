@@ -21,6 +21,20 @@ const LENGTHS = [
   { score: null, label: "Endless" },
 ];
 
+const PLACES = [
+  {
+    videoCall: false,
+    label: "In one room",
+    detail: "Your phones are your hands. The rest happens out loud.",
+  },
+  {
+    videoCall: true,
+    label: "On a video call",
+    detail:
+      "Everyone's faces stay above the cards. Best with up to 8 people, and headphones.",
+  },
+];
+
 export const Route = createFileRoute("/new-game")({
   component: NewGamePage,
 });
@@ -41,6 +55,7 @@ function NewGamePage() {
   const [houseRules, setHouseRules] = useState<HouseRule[]>(
     HOUSE_RULES.filter((rule) => rule.isDefault).map((rule) => rule.key),
   );
+  const [videoCall, setVideoCall] = useState(false);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("Official");
   const packList = useRef<HTMLFieldSetElement>(null);
@@ -102,6 +117,7 @@ function NewGamePage() {
             token: session.token,
             targetScore,
             houseRules,
+            videoCall,
           });
           saveName(name);
           await navigate({ to: "/game/$slug", params: { slug } });
@@ -125,6 +141,33 @@ function NewGamePage() {
             onChange={(event) => setName(event.target.value)}
           />
         </label>
+
+        <fieldset>
+          <legend className="mb-2 font-bold">Where is everyone?</legend>
+          <div className="field grid grid-cols-2 p-1">
+            {PLACES.map((place) => (
+              <label
+                key={place.label}
+                className={cn(
+                  "grid cursor-pointer place-items-center rounded-xl text-sm font-bold has-focus-visible:outline-3",
+                  videoCall === place.videoCall && "bg-white text-black",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="place"
+                  className="sr-only"
+                  checked={videoCall === place.videoCall}
+                  onChange={() => setVideoCall(place.videoCall)}
+                />
+                {place.label}
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            {PLACES.find((place) => place.videoCall === videoCall)?.detail}
+          </p>
+        </fieldset>
 
         <fieldset>
           <legend className="mb-2 font-bold">Play to</legend>

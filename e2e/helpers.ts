@@ -8,10 +8,15 @@ export async function newPlayer(browser: Browser) {
 export async function createGame(
   page: Page,
   name: string,
-  { on = [], off = [] }: { on?: string[]; off?: string[] } = {},
+  {
+    on = [],
+    off = [],
+    videoCall = false,
+  }: { on?: string[]; off?: string[]; videoCall?: boolean } = {},
 ) {
   await page.goto("/new-game");
   await page.getByLabel("Your name").fill(name);
+  if (videoCall) await page.getByText("On a video call").click();
   for (const rule of on) await page.getByRole("switch", { name: rule }).check();
   for (const rule of off) {
     await page.getByRole("switch", { name: rule }).uncheck();

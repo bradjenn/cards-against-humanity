@@ -196,6 +196,19 @@ label,
   animation-duration: 160ms;
 }
 
+/* The call sits above the page, which has to know how much room is left. */
+:root:has(.call-bar) {
+  --call-height: 4rem;
+}
+:root:has(.call-bar video) {
+  --call-height: 6.5rem;
+}
+@media (width >= 64rem) {
+  :root:has(.call-bar video) {
+    --call-height: min(22dvh, 13rem);
+  }
+}
+
 /* Same proportions as a real card. Type is sized from the card's own width. */
 .card-size {
   --card-w: min(46vw, 24dvh, 13rem);
@@ -211,7 +224,7 @@ label,
 @media (width >= 64rem) {
   .card-size,
   .fan {
-    --card-w: min(30dvh, 16rem);
+    --card-w: min((100dvh - var(--call-height, 0px)) * 0.3, 16rem);
   }
 }
 

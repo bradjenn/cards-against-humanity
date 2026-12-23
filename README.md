@@ -5,6 +5,7 @@ The party game for horrible people, for a room full of people who left the box a
 ## Features
 
 - **A hand you can hold** - thumb through your cards, swipe one up to play it, swipe up the winner
+- **Together or apart** - play in one room, or pick a video call and keep everyone's faces above the cards
 - **The real rules** - the Card Czar, Pick 2s, gambling your points, and whoever pooped last goes first
 - **House rules** - Happy Ending, Never Have I Ever, Rebooting the Universe, Packing Heat, Rando Cardrissian and God Is Dead
 - **Play again** - one tap brings the same table into a new game
@@ -44,6 +45,15 @@ AI bots are optional and run on Convex, so their settings live there:
 npx convex env set AI_JUDGE_ENABLED true
 npx convex env set OPENAI_API_KEY your_openai_api_key
 npx convex env set AI_DAILY_LIMIT 300   # optional, calls a day across all games
+```
+
+Video calls go straight from browser to browser and need no setup, but some
+networks (mobile data, offices) block that. A relay gets those people through.
+Create a TURN key in Cloudflare under Realtime, then:
+
+```bash
+npx convex env set TURN_KEY_ID your_key_id
+npx convex env set TURN_KEY_API_TOKEN your_key_secret
 ```
 
 ### Installation
@@ -102,7 +112,7 @@ npm run preview
 
 `npm run deploy` pushes the backend to your Convex production deployment and
 the site to Cloudflare. A new production database has no cards, so fill it once
-with `npm run convex:import-cards -- --prod`. AI settings are separate there
+with `npm run convex:import-cards -- --prod`. AI and relay settings are separate there
 too: add `--prod` to the `convex env set` commands above.
 
 To host it elsewhere, `npm run build` writes static files to `dist/`. Any static host works, as long
@@ -112,7 +122,7 @@ iPhone, open the site in Safari and choose Share, then Add to Home Screen.
 
 ## How to Play
 
-1. **Create a game** - enter your name, choose a length and card packs
+1. **Create a game** - enter your name, say if you're in one room or on a video call, and choose a length and card packs
 2. **Share the link or code** - you need 3 players, and bots count
 3. **Each round**
    - The Card Czar reads the black card out loud
@@ -131,6 +141,7 @@ convex/
 ├── game.ts         # Public queries and mutations
 ├── rounds.ts       # Round transitions shared by people and bots
 ├── bots.ts         # Scheduled bot turns and the optional AI calls
+├── call.ts         # Who's in the video call, and how they connect
 ├── stats.ts        # Stats page
 └── seed.ts         # Card imports (internal, run through the Convex CLI)
 src/

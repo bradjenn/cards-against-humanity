@@ -280,7 +280,7 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
     : (raisedAnswer?.cards?.map((card) => card.text) ?? []);
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-env(safe-area-inset-top))] max-w-3xl flex-col overflow-hidden lg:grid lg:max-w-none lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_auto_auto]">
+    <div className="mx-auto flex h-[calc(100dvh-env(safe-area-inset-top)-var(--call-height,0px))] max-w-3xl flex-col overflow-hidden lg:grid lg:max-w-none lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_auto_auto]">
       {isCurrent &&
         submissions.some((entry) => entry.is_mine && entry.is_winner) && (
           <WinnerBanner />
