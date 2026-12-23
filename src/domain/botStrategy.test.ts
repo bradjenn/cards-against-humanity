@@ -119,6 +119,30 @@ describe("botStrategy", () => {
     expect(winner).toBe("player-b");
   });
 
+  it("prefers cards people have crowned, but not over grammar", () => {
+    const taste = { plays: 4, surplus: 3 };
+    const choose = (blackCardText: string, crowned: string, other: string) =>
+      chooseBotSubmission({
+        botId: "bot-1",
+        blackCardText,
+        hand: [
+          { id: "crowned", text: crowned, taste },
+          { id: "other", text: other },
+          { id: "flop", text: other, taste: { plays: 4, surplus: -1 } },
+        ],
+        pick: 1,
+        personality: "deadpan",
+        roundId: "round-5",
+      });
+
+    expect(choose("I love ____.", "Tiny hats.", "Tiny cats.")).toEqual([
+      "crowned",
+    ]);
+    expect(choose("My ____ broke.", "A tiny hat.", "tiny cat")).toEqual([
+      "other",
+    ]);
+  });
+
   it("assigns seeded personalities", () => {
     expect(getBotPersonality("bot-1")).toBe(getBotPersonality("bot-1"));
   });

@@ -176,6 +176,8 @@ export default defineSchema({
     cardId: v.id("cards"),
     timesPlayed: v.number(),
     timesWon: v.number(),
+    /** What bots learn from: only rounds a person decided. */
+    taste: v.optional(v.object({ plays: v.number(), surplus: v.number() })),
   }).index("by_card", ["cardId"]),
 
   botJudgeThoughts: defineTable({

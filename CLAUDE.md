@@ -46,6 +46,7 @@ Convex requires `VITE_CONVEX_URL`. AI bots also need `AI_JUDGE_ENABLED=true` and
 - **An answer isn't a player.** Someone who gambles has two answers in a round. Winners and votes are submission ids.
 - **Cards and points are conserved.** Whatever voids a round or removes a player must put Rando's cards back in the deck and return gambled points.
 - **Bots run on the server.** `startNextRound` and `wakeBots` schedule them. Never drive a bot from the client. Every AI turn schedules a free fallback too, and `claimAiCall` caps spending per game and per day.
+- **Bots learn only from people.** `cardStats.taste` counts rounds a person decided. Counting bot verdicts would have them learn their own taste.
 - **A round must always be able to finish.** Leaving goes through `removePlayer`, which passes on hosting and judging. `rounds.judgeId` is null when God Is Dead and the table votes. Rando is a player with no hand: never wait for him. Any player can act as host while the host is offline (`requireHost`, mirrored in `usePresence`).
 - Errors meant for players are `ConvexError`; `useRun` shows them.
 

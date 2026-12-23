@@ -353,6 +353,59 @@ describe("bots", () => {
     expect((await status())?.status).toBe("FINISHED");
   });
 
+  it("learn from people's verdicts, never from each other's", async () => {
+    const { t, addPack, create, page, play, reveal, next } = setup();
+    const gameId = await create([await addPack(80, [1, 1, 1])], []);
+    for (let i = 0; i < 2; i++) {
+      await t.mutation(api.game.addBotPlayer, { gameId, token: "ann" });
+    }
+    await t.mutation(api.game.startGame, { gameId, token: "ann" });
+    const settle = () => t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    // People have loved one card in the first bot's hand.
+    const loved = await t.run(async (ctx) => {
+      const players = await ctx.db.query("gamePlayers").collect();
+      const bot = players.find((player) => player.isBot);
+      const hands = await ctx.db.query("playerHands").collect();
+      const card = hands.filter((row) => row.playerId === bot?._id)[7].cardId;
+      await ctx.db.insert("cardStats", {
+        cardId: card,
+        timesPlayed: 4,
+        timesWon: 4,
+        taste: { plays: 4, surplus: 3 },
+      });
+      return card;
+    });
+    await settle();
+    const answers = await reveal("ann");
+    const answer = answers.find((entry) => entry.cards?.[0].id === loved);
+    expect(answer).toBeDefined();
+
+    await t.mutation(api.game.pickWinner, {
+      roundId: (await page("ann")).round.id,
+      token: "ann",
+      submissionId: answer?.id as Id<"submissions">,
+    });
+    const tastes = () =>
+      t.run(async (ctx) =>
+        (await ctx.db.query("cardStats").collect()).flatMap(
+          (stat) => stat.taste ?? [],
+        ),
+      );
+    // Two answers, so a win is worth half a point over luck.
+    const learned = await tastes();
+    expect(learned).toEqual([
+      { plays: 5, surplus: 3.5 },
+      { plays: 1, surplus: -0.5 },
+    ]);
+
+    await next("ann");
+    await play("ann", 2);
+    await settle();
+    expect((await page("ann", 2)).round.phase).toBe("ROUND_COMPLETE");
+    expect(await tastes()).toEqual(learned);
+  });
+
   it("use AI when it answers, and carry on when it doesn't", async () => {
     // The judge pauses between comments, so let the clock run by itself too.
     vi.useFakeTimers({ shouldAdvanceTime: true });

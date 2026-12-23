@@ -72,6 +72,19 @@ async function claimAiCall(ctx: MutationCtx, game: Doc<"games">) {
   return true;
 }
 
+/** Cards as the built-in bot sees them, with how people have judged each. */
+async function withTaste(ctx: QueryCtx, cards: Doc<"cards">[]) {
+  return await Promise.all(
+    cards.map(async (card) => {
+      const stats = await ctx.db
+        .query("cardStats")
+        .withIndex("by_card", (q) => q.eq("cardId", card._id))
+        .unique();
+      return { id: card._id, text: card.text, taste: stats?.taste };
+    }),
+  );
+}
+
 const turnArgs = { roundId: v.id("rounds"), allowAi: v.boolean() };
 
 export const submit = internalMutation({
@@ -109,7 +122,7 @@ export const submit = internalMutation({
     const cardIds = chooseBotSubmission({
       blackCardText: live.blackCard.text,
       botId: bot._id,
-      hand: hand.map((card) => ({ id: card._id, text: card.text })),
+      hand: await withTaste(ctx, hand),
       personality: personalityOf(bot),
       pick: live.blackCard.pick,
       roundId,
@@ -165,10 +178,7 @@ async function chooseFavourite(
       .filter((submission) => submission.playerId !== bot._id)
       .map(async (submission) => ({
         id: submission.id,
-        cards: (await getCards(ctx, submission.cardIds)).map((card) => ({
-          id: card._id,
-          text: card.text,
-        })),
+        cards: await withTaste(ctx, await getCards(ctx, submission.cardIds)),
       })),
   );
   return chooseBotWinner({

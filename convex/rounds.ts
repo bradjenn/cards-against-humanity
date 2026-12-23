@@ -317,16 +317,25 @@ async function incrementCardStat(
   ctx: MutationCtx,
   cardId: Id<"cards">,
   won: boolean,
+  /** The odds of winning this round by luck, or null if no person chose. */
+  chance: number | null,
 ) {
   const existing = await ctx.db
     .query("cardStats")
     .withIndex("by_card", (q) => q.eq("cardId", cardId))
     .unique();
+  const taste = chance !== null && {
+    taste: {
+      plays: (existing?.taste?.plays ?? 0) + 1,
+      surplus: (existing?.taste?.surplus ?? 0) + (won ? 1 : 0) - chance,
+    },
+  };
 
   if (existing) {
     await ctx.db.patch(existing._id, {
       timesPlayed: existing.timesPlayed + 1,
       timesWon: existing.timesWon + (won ? 1 : 0),
+      ...taste,
     });
     return;
   }
@@ -334,6 +343,7 @@ async function incrementCardStat(
     cardId,
     timesPlayed: 1,
     timesWon: won ? 1 : 0,
+    ...taste,
   });
 }
 
@@ -360,10 +370,22 @@ export async function completeWinner(
   const stakes = submissions.filter((entry) => entry.isBet).length;
   await ctx.db.patch(winner._id, { score: winner.score + 1 + stakes });
 
+  // Bots learning from bots would only reinforce their own taste.
+  const deciders = judge
+    ? [judge]
+    : await Promise.all(
+        (await getVotes(ctx, roundId))
+          .filter((vote) => vote.submissionId === submissionId)
+          .map((vote) => ctx.db.get(vote.playerId)),
+      );
+  const chance = deciders.some((player) => player && !player.isBot)
+    ? 1 / submissions.length
+    : null;
+
   for (const submission of submissions) {
     const didWin = submission.id === submissionId;
     for (const cardId of submission.cardIds) {
-      await incrementCardStat(ctx, cardId, didWin);
+      await incrementCardStat(ctx, cardId, didWin, chance);
     }
 
     const player = await ctx.db.get(submission.playerId);

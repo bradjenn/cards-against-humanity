@@ -4,6 +4,8 @@ export type BotPersonality =
 export interface BotCardOption {
   id: string;
   text: string;
+  /** Rounds a person decided, and wins beyond what luck would give. */
+  taste?: { plays: number; surplus: number };
 }
 
 export interface BotCandidate {
@@ -17,6 +19,10 @@ export interface BotStrategy {
   favoriteWords: string[];
   avoidWords: string[];
 }
+
+// One win counts for about 1.5. Stays below the 5+ for broken grammar until
+// a card has won nearly every time.
+const TASTE_WEIGHT = 6;
 
 export const BOT_PERSONALITIES: BotPersonality[] = [
   "chaotic",
@@ -173,7 +179,8 @@ function scoreCardSet({
         blackCardText,
         personality,
         seed: `${seed}:${index}`,
-      }),
+      }) +
+      scoreTaste(card),
     0,
   );
 
@@ -185,6 +192,11 @@ function scoreCardSet({
       seed,
     })
   );
+}
+
+/** The +2 keeps one lucky round from deciding what a card is worth. */
+function scoreTaste({ taste }: BotCardOption): number {
+  return taste ? (TASTE_WEIGHT * taste.surplus) / (taste.plays + 2) : 0;
 }
 
 export function chooseBotWinner({
