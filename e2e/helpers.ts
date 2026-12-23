@@ -65,6 +65,11 @@ export async function turnOverAll(page: Page) {
   for (let up = 1; up <= total; up++) {
     await reveal.click();
     await expect(answers(page).getByTestId("answer")).toHaveCount(up);
+    // It has to stay up long enough to read, not only flash past.
+    await page.waitForTimeout(300);
+    await expect(raised(page).getByTestId("answer")).toBeVisible({
+      timeout: 1,
+    });
   }
 }
 

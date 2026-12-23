@@ -132,7 +132,6 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
 
   // --- The answers on the table
   const faceUp = submissions.filter((submission) => submission.cards).length;
-  const nextDown = submissions.findIndex((submission) => !submission.cards);
   const winnerIndex = submissions.findIndex((entry) => entry.is_winner);
   const answers: FanCard[] = isWaiting
     ? // Only how many have landed. The server doesn't say more than that yet.
@@ -159,10 +158,8 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
       ? `answer-${winnerIndex}`
       : isWaiting
         ? `answer-${answers.length - 1}`
-        : // Whoever turns cards needs the next one; everyone else, the latest.
-          (isCzar || isVote) && nextDown >= 0
-          ? `answer-${nextDown}`
-          : `answer-${Math.max(faceUp - 1, 0)}`;
+        : // Stay on the latest, so it can be read out in the black card.
+          `answer-${Math.max(faceUp - 1, 0)}`;
 
   const canReveal =
     isCurrent && phase === "REVEALING_SUBMISSIONS" && (isCzar || isVote);
@@ -214,11 +211,11 @@ function Round({ page, token }: { page: RoundPageData; token: string }) {
     message = `Waiting for ${listNames(slow.map((player) => player.name))}`;
   } else if (phase === "REVEALING_SUBMISSIONS") {
     message = canReveal
-      ? `${isSwiping ? "Swipe up" : "Click"} to turn it over`
+      ? `${isSwiping ? "Swipe up" : "Click"} ${faceUp ? "for the next one" : "to turn it over"}`
       : `${round.judge_name} is reading them out`;
     if (canReveal) {
       action = {
-        label: "Turn over",
+        label: faceUp ? "Turn over next" : "Turn over",
         task: () => revealNext({ ...seat, revealed: faceUp }),
       };
     }

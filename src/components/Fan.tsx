@@ -50,7 +50,7 @@ export function Fan({
 }: {
   cards: FanCard[];
   label: string;
-  /** Raises this card whenever it changes. */
+  /** Raises this card whenever it changes, or gets turned over. */
   focusKey?: string;
   onFocus?: (key: string) => void;
   /** Leave out when there's nothing to do with a card right now. */
@@ -90,9 +90,11 @@ export function Fan({
   }, [width, cardWidth]);
 
   const wanted = cards.findIndex((card) => card.key === focusKey);
+  const wantedLabel = cards[wanted]?.label;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a turned card has a new label
   useEffect(() => {
     if (wanted >= 0) animate(progress, wanted, SPRING);
-  }, [wanted, progress]);
+  }, [wanted, wantedLabel, progress]);
   useEffect(() => {
     if (progress.get() > last) animate(progress, last, SPRING);
   }, [last, progress]);
