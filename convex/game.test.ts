@@ -495,17 +495,20 @@ describe("bots", () => {
     // The judge pauses between comments, so let the clock run by itself too.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.stubEnv("AI_JUDGE_ENABLED", "true");
-    vi.stubEnv("OPENAI_API_KEY", "test");
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "test");
+    vi.stubEnv("CLOUDFLARE_AI_TOKEN", "test");
     let isDown = false;
     const askedFor: string[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
       if (isDown) return new Response("", { status: 500 });
-      const prompt = JSON.parse(JSON.parse(init.body).input[1].content);
+      const prompt = JSON.parse(JSON.parse(init.body).messages[1].content);
       const answer = prompt.hand
         ? { cardIds: [prompt.hand[9].id] }
         : { submissionId: prompt.submissions[1].id, thoughts: ["Oh no."] };
       askedFor.push(answer.cardIds?.[0] ?? answer.submissionId);
-      return Response.json({ output_text: JSON.stringify(answer) });
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify(answer) } }],
+      });
     });
 
     const { t, addPack, create, page, play, reveal } = setup();
@@ -872,7 +875,8 @@ describe("the real rules", () => {
 
   it("stops paying for AI once the day's budget is gone", async () => {
     vi.stubEnv("AI_JUDGE_ENABLED", "true");
-    vi.stubEnv("OPENAI_API_KEY", "test");
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "test");
+    vi.stubEnv("CLOUDFLARE_AI_TOKEN", "test");
     vi.stubEnv("AI_DAILY_LIMIT", "1");
     vi.spyOn(console, "error").mockImplementation(() => {});
     const ask = vi.fn(async () => new Response("", { status: 500 }));

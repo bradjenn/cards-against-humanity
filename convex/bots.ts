@@ -34,12 +34,17 @@ import {
 const AI_FALLBACK_AFTER_MS = 25_000;
 const VERDICT_DELAY_MS = 2500;
 export const DEFAULT_AI_CALL_LIMIT = 25;
-/** Across all games. Anyone can start a game, so this is what caps the bill. */
+/**
+ * Across all games. Cloudflare gives 10,000 free neurons a day, reset at
+ * midnight UTC like this count. A turn uses about 6, and under 30 at worst.
+ */
 const DEFAULT_AI_DAILY_LIMIT = 300;
 
 export function isAiAvailable() {
   return (
-    process.env.AI_JUDGE_ENABLED === "true" && !!process.env.OPENAI_API_KEY
+    process.env.AI_JUDGE_ENABLED === "true" &&
+    !!process.env.CLOUDFLARE_ACCOUNT_ID &&
+    !!process.env.CLOUDFLARE_AI_TOKEN
   );
 }
 
@@ -288,38 +293,37 @@ export const getAiContext = internalQuery({
   },
 });
 
-async function askOpenAi(
+async function askGemma(
   instructions: string[],
   payload: unknown,
 ): Promise<Record<string, unknown>> {
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.CLOUDFLARE_AI_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "@cf/google/gemma-4-26b-a4b-it",
+        messages: [
+          { role: "system", content: instructions.join(" ") },
+          { role: "user", content: JSON.stringify(payload) },
+        ],
+        response_format: { type: "json_object" },
+        // Thinking takes 30 seconds, longer than the fallback waits.
+        chat_template_kwargs: { enable_thinking: false },
+        max_completion_tokens: 400,
+      }),
     },
-    body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? "gpt-5.4-mini",
-      input: [
-        { role: "system", content: instructions.join(" ") },
-        { role: "user", content: JSON.stringify(payload) },
-      ],
-    }),
-  });
-  if (!response.ok) throw new Error(`OpenAI returned ${response.status}`);
+  );
+  if (!response.ok) throw new Error(`Cloudflare returned ${response.status}`);
 
   const result = (await response.json()) as {
-    output_text?: string;
-    output?: { content?: { text?: string }[] }[];
+    choices: { message: { content: string } }[];
   };
-  const text =
-    result.output_text ??
-    result.output
-      ?.flatMap((item) => item.content ?? [])
-      .map((content) => content.text ?? "")
-      .join("\n") ??
-    "";
-  return JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? text);
+  return JSON.parse(result.choices[0].message.content);
 }
 
 export const aiSubmit = internalAction({
@@ -332,7 +336,7 @@ export const aiSubmit = internalAction({
       );
       if (!context?.bot) return;
 
-      const answer = await askOpenAi(
+      const answer = await askGemma(
         [
           "You are playing as an AI bot player in a private party card game.",
           "Choose the funniest answer from the supplied hand card IDs only.",
@@ -386,14 +390,14 @@ export const aiJudge = internalAction({
       );
       if (!context) return;
 
-      const answer = await askOpenAi(
+      const answer = await askGemma(
         [
           "You are playing as the bot judge in a private party card game.",
           "Use the judge persona and the revealed submissions to pick the funniest answer.",
           "If a custom bot profile is provided, use it as character flavor and taste guidance only.",
           "If bot memories are provided, use them only as lightweight taste history from previous games.",
           "This game rewards dark, brutal, taboo, absurd, and surprising comedy, but your public commentary must stay table-funny rather than hateful or targeted.",
-          "Do not reveal hidden chain-of-thought. Instead write 2-5 short public table-talk reactions in the judge's voice.",
+          "Do not reveal hidden chain-of-thought. Instead write 2-5 short public table-talk reactions in the judge's voice, each under 150 characters.",
           'Return only JSON shaped as {"thoughts":["..."],"submissionId":"..."} using an exact submission id.',
         ],
         {

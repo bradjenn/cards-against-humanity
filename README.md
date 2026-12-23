@@ -43,9 +43,13 @@ AI bots are optional and run on Convex, so their settings live there:
 
 ```bash
 npx convex env set AI_JUDGE_ENABLED true
-npx convex env set OPENAI_API_KEY your_openai_api_key
+npx convex env set CLOUDFLARE_ACCOUNT_ID your_account_id
+npx convex env set CLOUDFLARE_AI_TOKEN your_token   # Workers AI, Read and Edit
 npx convex env set AI_DAILY_LIMIT 300   # optional, calls a day across all games
 ```
+
+They use Gemma on Cloudflare Workers AI. 300 calls a day stays inside its free
+allowance. A higher limit can cost money on a paid Cloudflare plan.
 
 Video calls go straight from browser to browser and need no setup, but some
 networks (mobile data, offices) block that. A relay gets those people through.

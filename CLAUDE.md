@@ -25,7 +25,7 @@ npm run build
 npm run test
 ```
 
-Convex requires `VITE_CONVEX_URL`. AI bots also need `AI_JUDGE_ENABLED=true` and `OPENAI_API_KEY`, set on the Convex deployment with `npx convex env set`.
+Convex requires `VITE_CONVEX_URL`. AI bots also need `AI_JUDGE_ENABLED=true`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN`, set on the Convex deployment with `npx convex env set`.
 
 ## Architecture
 
