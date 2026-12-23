@@ -105,7 +105,7 @@ function NewGamePage() {
       <label className="block space-y-2">
         <span className="block font-bold">Your name</span>
         <input
-          className="input input-lg w-full"
+          className="input w-full"
           value={name}
           maxLength={30}
           autoComplete="nickname"
@@ -115,12 +115,12 @@ function NewGamePage() {
 
       <fieldset>
         <legend className="mb-2 font-bold">Play to</legend>
-        <div className="grid grid-cols-4 rounded-xl bg-surface p-1">
+        <div className="field grid grid-cols-4 p-1">
           {LENGTHS.map(({ score, label }) => (
             <label
               key={label}
               className={cn(
-                "cursor-pointer rounded-lg py-2 text-center text-sm font-bold has-focus-visible:outline-3",
+                "grid cursor-pointer place-items-center rounded-xl text-sm font-bold has-focus-visible:outline-3",
                 targetScore === score && "bg-white text-black",
               )}
             >

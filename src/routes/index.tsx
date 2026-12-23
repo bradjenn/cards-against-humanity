@@ -118,7 +118,7 @@ function JoinByCode() {
     >
       <div className="flex gap-2">
         <input
-          className="input input-lg min-w-0 flex-1 uppercase placeholder:normal-case"
+          className="input min-w-0 flex-1 uppercase placeholder:normal-case"
           aria-label="Game code"
           placeholder="Game code"
           value={code}

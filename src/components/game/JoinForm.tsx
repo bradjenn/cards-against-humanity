@@ -37,7 +37,7 @@ export function JoinForm({
       <label className="block space-y-1">
         <span className="font-bold">Your name</span>
         <input
-          className="input input-lg w-full"
+          className="input w-full"
           value={name}
           maxLength={30}
           autoComplete="nickname"

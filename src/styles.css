@@ -36,7 +36,7 @@
   --color-error-content: #000000;
 
   --radius-selector: 2rem;
-  --radius-field: 0.875rem;
+  --radius-field: 1rem;
   --radius-box: 1rem;
 
   --size-selector: 0.25rem;
@@ -77,12 +77,6 @@
     text-wrap: balance;
   }
 
-  /* iPhones zoom the page when a smaller field gets focus. */
-  .input,
-  .textarea {
-    font-size: 1.0625rem;
-  }
-
   :focus-visible {
     outline: 3px solid #ffffff;
     outline-offset: 3px;
@@ -101,6 +95,27 @@ label,
 
 .btn {
   font-weight: 700;
+}
+
+/* One field style everywhere, as tall as a large button. See-through, so it
+   shows on black and on sheets. iPhones zoom in on text under 16px. */
+.input,
+.textarea,
+.field {
+  border: 0;
+  border-radius: var(--radius-field);
+  background: rgb(255 255 255 / 0.11);
+  font-size: 1.0625rem;
+}
+
+.input,
+.field {
+  height: calc(var(--size-field) * 12);
+}
+
+.input,
+.textarea {
+  padding-inline: 1rem;
 }
 
 .toggle:checked {
