@@ -51,19 +51,12 @@ export function HostControls({
       </div>
 
       {ai_available && players.some((player) => player.is_bot) && (
-        <label className="flex items-center gap-4 rounded-2xl bg-surface px-4 py-3">
-          <span className="flex-1 text-sm leading-snug text-muted">
-            <span className="block text-base font-bold text-white">
-              Bots think with AI
-            </span>
-            Funnier picks and live commentary, for up to {game.ai_call_limit}{" "}
-            turns a game. After that they use their built-in taste.
-          </span>
+        <label className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3">
           <input
             type="checkbox"
             role="switch"
             aria-label="Bots think with AI"
-            className="toggle toggle-lg shrink-0"
+            className="checkbox checkbox-sm checkbox-primary"
             aria-checked={game.ai_judging_enabled}
             checked={game.ai_judging_enabled}
             onChange={(event) => {
@@ -71,6 +64,13 @@ export function HostControls({
               void table.run(() => updateAiSettings({ ...seat, enabled }));
             }}
           />
+          <span className="flex-1 text-sm leading-snug text-muted">
+            <span className="block text-base font-bold text-white">
+              Bots think with AI
+            </span>
+            Funnier picks and live commentary, for up to {game.ai_call_limit}{" "}
+            turns a game. After that they use their built-in taste.
+          </span>
         </label>
       )}
 

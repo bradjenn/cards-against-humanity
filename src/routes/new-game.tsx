@@ -155,15 +155,11 @@ function NewGamePage() {
           <ul className="divide-y divide-line rounded-2xl bg-surface">
             {HOUSE_RULES.map((rule) => (
               <li key={rule.key}>
-                <label className="flex cursor-pointer items-center gap-4 px-4 py-3">
-                  <span className="flex-1 leading-snug">
-                    <span className="block font-bold">{rule.name}</span>
-                    <span className="text-sm text-muted">{rule.detail}</span>
-                  </span>
+                <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
                   <input
                     type="checkbox"
                     role="switch"
-                    className="toggle toggle-lg shrink-0"
+                    className="checkbox checkbox-sm checkbox-primary"
                     aria-label={rule.name}
                     aria-checked={houseRules.includes(rule.key)}
                     checked={houseRules.includes(rule.key)}
@@ -175,6 +171,10 @@ function NewGamePage() {
                       )
                     }
                   />
+                  <span className="flex-1 leading-snug">
+                    <span className="block font-bold">{rule.name}</span>
+                    <span className="text-sm text-muted">{rule.detail}</span>
+                  </span>
                 </label>
               </li>
             ))}
