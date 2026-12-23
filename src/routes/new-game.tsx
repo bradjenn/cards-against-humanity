@@ -128,15 +128,26 @@ function NewGamePage() {
 
         <fieldset>
           <legend className="mb-2 font-bold">Play to</legend>
-          <Segments
-            name="target"
-            options={LENGTHS.map(({ score, label }) => ({
-              value: score,
-              label,
-            }))}
-            value={targetScore}
-            onChange={setTargetScore}
-          />
+          <div className="field grid grid-cols-4 p-1">
+            {LENGTHS.map(({ score, label }) => (
+              <label
+                key={label}
+                className={cn(
+                  "grid cursor-pointer place-items-center rounded-xl text-sm font-bold has-focus-visible:outline-3",
+                  targetScore === score && "bg-white text-black",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="target"
+                  className="sr-only"
+                  checked={targetScore === score}
+                  onChange={() => setTargetScore(score)}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
         </fieldset>
 
         <fieldset>
@@ -173,7 +184,7 @@ function NewGamePage() {
 
       <fieldset ref={packList} className="lg:pb-6">
         <legend className="sr-only">Card packs</legend>
-        <div className="sticky top-0 z-10 space-y-3 bg-black pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 lg:pt-6">
+        <div className="sticky top-0 z-10 bg-black pt-[max(0.75rem,env(safe-area-inset-top))] lg:pt-6">
           <input
             type="search"
             className="input w-full"
@@ -186,48 +197,73 @@ function NewGamePage() {
             }}
           />
           {hasOfficial && (
-            <div role="radiogroup" aria-label="Kind of pack">
-              <Segments
-                name="tab"
-                options={tabs.map(({ title, packs }) => ({
-                  value: title,
-                  label: title,
-                  count: packs.length,
-                }))}
-                value={tab}
-                onChange={(title) => {
-                  setTab(title);
-                  showTop();
-                }}
-              />
+            <div
+              role="radiogroup"
+              aria-label="Kind of pack"
+              className="mt-4 flex gap-1"
+            >
+              {tabs.map(({ title, packs }) => (
+                <label
+                  key={title}
+                  className={cn(
+                    "dog-ear flex h-11 cursor-pointer items-center gap-2 pr-7 pl-4 font-bold",
+                    title === tab
+                      ? "bg-surface"
+                      : "bg-surface/60 text-muted hover:text-white",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="tab"
+                    className="sr-only"
+                    checked={title === tab}
+                    onChange={() => {
+                      setTab(title);
+                      showTop();
+                    }}
+                  />
+                  {title}
+                  <span className="text-sm font-normal text-muted tabular-nums">
+                    {packs.length}
+                  </span>
+                </label>
+              ))}
             </div>
           )}
-          {shown.length > 0 && (
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted">{chosenCount} chosen</p>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm -mr-3"
-                onClick={() => toggleAll(shownIds, !hasAll)}
-              >
-                {hasAll ? "Clear" : "Select"} all {shown.length}
-              </button>
-            </div>
-          )}
+          {/* The top of the sheet the tabs belong to. The list is the rest. */}
+          <div
+            className={cn(
+              "flex min-h-12 items-center justify-between gap-4 bg-surface px-4",
+              hasOfficial ? "rounded-tr-2xl" : "mt-4 rounded-t-2xl",
+              shown.length > 0
+                ? "border-b border-white/15"
+                : "rounded-b-2xl py-3",
+            )}
+          >
+            {shown.length > 0 ? (
+              <>
+                <p className="text-sm text-muted">{chosenCount} chosen</p>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm -mr-3"
+                  onClick={() => toggleAll(shownIds, !hasAll)}
+                >
+                  {hasAll ? "Clear" : "Select"} all {shown.length}
+                </button>
+              </>
+            ) : (
+              <p className="font-bold">
+                {packs.length === 0
+                  ? "There are no packs yet. Run npm run convex:seed to add the starter pack."
+                  : matches.length > 0
+                    ? `Nothing here matches "${search}". Try the other tab.`
+                    : `No pack matches "${search}".`}
+              </p>
+            )}
+          </div>
         </div>
-        {packs.length === 0 ? (
-          <p className="font-bold">
-            There are no packs yet. Run <code>npm run convex:seed</code> to add
-            the starter pack.
-          </p>
-        ) : shown.length === 0 ? (
-          <p className="pt-2 font-bold">
-            {matches.length > 0
-              ? `Nothing here matches "${search}". Try the other tab.`
-              : `No pack matches "${search}".`}
-          </p>
-        ) : (
-          <ul className="divide-y divide-white/15 rounded-2xl bg-surface xl:grid xl:grid-cols-2">
+        {shown.length > 0 && (
+          <ul className="divide-y divide-white/15 rounded-b-2xl bg-surface xl:grid xl:grid-cols-2">
             {shown.map((pack) => (
               <li key={pack.id}>
                 <label className="flex h-full min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
@@ -270,46 +306,5 @@ function NewGamePage() {
         </div>
       </div>
     </form>
-  );
-}
-
-/** A row of choices where one is always picked. */
-function Segments<Value extends string | number | null>({
-  name,
-  options,
-  value,
-  onChange,
-}: {
-  name: string;
-  options: { value: Value; label: string; count?: number }[];
-  value: Value;
-  onChange: (value: Value) => void;
-}) {
-  return (
-    <div className="field grid auto-cols-fr grid-flow-col p-1">
-      {options.map((option) => (
-        <label
-          key={option.label}
-          className={cn(
-            "flex cursor-pointer items-center justify-center gap-1.5 rounded-xl text-sm font-bold has-focus-visible:outline-3",
-            option.value === value && "bg-white text-black",
-          )}
-        >
-          <input
-            type="radio"
-            name={name}
-            className="sr-only"
-            checked={option.value === value}
-            onChange={() => onChange(option.value)}
-          />
-          {option.label}
-          {option.count !== undefined && (
-            <span className="font-normal tabular-nums opacity-60">
-              {option.count}
-            </span>
-          )}
-        </label>
-      ))}
-    </div>
   );
 }

@@ -123,6 +123,37 @@ label,
   padding-inline: 1rem;
 }
 
+/* A folder tab with its corner folded down. The label is clipped, so the focus
+   ring goes inside. */
+.dog-ear {
+  --fold: 0.9rem;
+  position: relative;
+  border-top-left-radius: 0.75rem;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--fold)) 0,
+    100% var(--fold),
+    100% 100%,
+    0 100%
+  );
+}
+
+.dog-ear::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--fold);
+  height: var(--fold);
+  border-bottom-left-radius: 0.25rem;
+  background: rgb(255 255 255 / 0.3);
+}
+
+.dog-ear:has(:focus-visible) {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+
 .toggle:checked {
   background: #ffffff;
   border-color: #ffffff;
