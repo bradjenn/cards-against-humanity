@@ -131,7 +131,7 @@ convex/
 ├── game.ts         # Public queries and mutations
 ├── rounds.ts       # Round transitions shared by people and bots
 ├── bots.ts         # Scheduled bot turns and the optional AI calls
-├── stats.ts        # Home page leaderboards
+├── stats.ts        # Stats page
 └── seed.ts         # Card imports (internal, run through the Convex CLI)
 src/
 ├── components/     # Fan, Card, Sheet, plus lobby (game/) and round (round/) UI

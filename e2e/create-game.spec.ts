@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+test("goes from home to the stats and back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByRole("heading", { name: "Stats" })).toBeVisible();
+  await page.getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("link", { name: "Stats" })).toBeVisible();
+});
+
 test.describe("New game", () => {
   test("goes from home to a lobby and remembers your name", async ({
     page,

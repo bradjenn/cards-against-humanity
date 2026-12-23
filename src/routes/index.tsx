@@ -1,10 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useConvex, useQuery } from "convex/react";
+import { useConvex } from "convex/react";
 import { useState } from "react";
-import { Fan } from "@/components/Fan";
 import { ErrorNote } from "@/components/Notice";
 import { useRun } from "@/hooks/useRun";
-import { useSession } from "@/hooks/useSession";
 import { api } from "@/lib/convexApi";
 
 export const Route = createFileRoute("/")({
@@ -12,12 +10,9 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const { name } = useSession();
-  const stats = useQuery(api.stats.getHomeStats, { playerName: name || null });
-
   return (
-    <div className="mx-auto max-w-lg space-y-12 pb-safe lg:max-w-7xl lg:px-8">
-      <main className="flex min-h-[calc(100dvh-env(safe-area-inset-top))] flex-col gap-6 px-5 pt-10 pb-8 lg:grid lg:min-h-[88dvh] lg:grid-cols-[1fr_24rem] lg:content-center lg:gap-x-12">
+    <div className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top))] max-w-lg flex-col pb-safe lg:max-w-7xl lg:px-8">
+      <main className="flex flex-1 flex-col gap-6 px-5 pt-8 pb-4 lg:grid lg:grid-cols-[1fr_24rem] lg:content-center lg:gap-x-12">
         <h1 className="text-[min(18vw,5.5rem)] leading-[0.92] font-bold lg:row-span-2 lg:text-[min(11.5vw,24dvh,11rem)]">
           Cards
           <br />
@@ -34,58 +29,13 @@ function HomePage() {
             Start a new game
           </Link>
           <JoinByCode />
+          <Link to="/stats" className="btn btn-ghost btn-block">
+            Stats
+          </Link>
         </div>
       </main>
 
-      {stats?.me && (
-        <p className="px-5 text-2xl leading-snug font-bold">
-          {stats.me.name}, you've won {stats.me.totalScore}{" "}
-          {stats.me.totalScore === 1 ? "point" : "points"} in{" "}
-          {stats.me.gamesPlayed} {stats.me.gamesPlayed === 1 ? "game" : "games"}
-          . That makes you number {stats.me.rank}.
-        </p>
-      )}
-
-      {stats && stats.topCards.length > 0 && (
-        <section className="space-y-4 overflow-hidden">
-          <h2 className="px-5 text-2xl font-bold">Cards that keep winning</h2>
-          <Fan
-            label="Cards that keep winning"
-            cards={stats.topCards.map((card) => ({
-              key: card.id,
-              texts: [card.text],
-              label: card.text,
-              badge: `${card.timesWon} ${card.timesWon === 1 ? "win" : "wins"}`,
-            }))}
-          />
-        </section>
-      )}
-
-      <div className="space-y-12 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:space-y-0">
-        {stats && stats.topPlayers.length > 0 && (
-          <Ranking
-            title="Funniest people"
-            rows={stats.topPlayers.map((player) => ({
-              id: player.name,
-              name: player.name,
-              detail: `${player.gamesPlayed} ${player.gamesPlayed === 1 ? "game" : "games"}`,
-              score: player.totalScore,
-            }))}
-          />
-        )}
-        {stats && stats.topBots.length > 0 && (
-          <Ranking
-            title="Funniest bots"
-            rows={stats.topBots.map((bot) => ({
-              id: bot.id,
-              name: bot.name,
-              detail: `${bot.personality}, wins ${Math.round((bot.wins / bot.submissions) * 100)}%`,
-              score: bot.wins,
-            }))}
-          />
-        )}
-      </div>
-      <p className="px-5 text-sm text-muted">
+      <p className="px-5 text-xs text-muted">
         Card text by Cards Against Humanity, used under{" "}
         <a
           className="underline"
@@ -142,30 +92,5 @@ function JoinByCode() {
         {error ?? (notFound ? "No game has that code. Check it again." : null)}
       </ErrorNote>
     </form>
-  );
-}
-
-function Ranking({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: { id: string; name: string; detail: string; score: number }[];
-}) {
-  return (
-    <section className="space-y-3 px-5">
-      <h2 className="text-2xl font-bold">{title}</h2>
-      <ol className="divide-y divide-white/15 rounded-2xl bg-surface">
-        {rows.map((row) => (
-          <li key={row.id} className="flex items-baseline gap-3 px-4 py-3">
-            <span className="w-9 text-xl font-bold tabular-nums">
-              {row.score}
-            </span>
-            <span className="flex-1 font-bold">{row.name}</span>
-            <span className="text-sm text-muted">{row.detail}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

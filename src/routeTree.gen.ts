@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as NewGameRouteImport } from './routes/new-game'
+import { Route as StatsRouteImport } from './routes/stats'
 import { Route as GameSlugRouteImport } from './routes/game.$slug'
 import { Route as GameSlugGameOverRouteImport } from './routes/game_.$slug.game-over'
 import { Route as GameSlugRoundRoundNumberRouteImport } from './routes/game_.$slug.round_.$roundNumber'
@@ -23,6 +24,11 @@ const IndexRoute = IndexRouteImport.update({
 const NewGameRoute = NewGameRouteImport.update({
   id: '/new-game',
   path: '/new-game',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatsRoute = StatsRouteImport.update({
+  id: '/stats',
+  path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GameSlugRoute = GameSlugRouteImport.update({
@@ -45,6 +51,7 @@ const GameSlugRoundRoundNumberRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/new-game': typeof NewGameRoute
+  '/stats': typeof StatsRoute
   '/game/$slug': typeof GameSlugRoute
   '/game/$slug/game-over': typeof GameSlugGameOverRoute
   '/game/$slug/round/$roundNumber': typeof GameSlugRoundRoundNumberRoute
@@ -52,6 +59,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/new-game': typeof NewGameRoute
+  '/stats': typeof StatsRoute
   '/game/$slug': typeof GameSlugRoute
   '/game/$slug/game-over': typeof GameSlugGameOverRoute
   '/game/$slug/round/$roundNumber': typeof GameSlugRoundRoundNumberRoute
@@ -60,6 +68,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/new-game': typeof NewGameRoute
+  '/stats': typeof StatsRoute
   '/game/$slug': typeof GameSlugRoute
   '/game_/$slug/game-over': typeof GameSlugGameOverRoute
   '/game_/$slug/round_/$roundNumber': typeof GameSlugRoundRoundNumberRoute
@@ -69,6 +78,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/new-game'
+    | '/stats'
     | '/game/$slug'
     | '/game/$slug/game-over'
     | '/game/$slug/round/$roundNumber'
@@ -76,6 +86,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/new-game'
+    | '/stats'
     | '/game/$slug'
     | '/game/$slug/game-over'
     | '/game/$slug/round/$roundNumber'
@@ -83,6 +94,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/new-game'
+    | '/stats'
     | '/game/$slug'
     | '/game_/$slug/game-over'
     | '/game_/$slug/round_/$roundNumber'
@@ -91,6 +103,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   NewGameRoute: typeof NewGameRoute
+  StatsRoute: typeof StatsRoute
   GameSlugRoute: typeof GameSlugRoute
   GameSlugGameOverRoute: typeof GameSlugGameOverRoute
   GameSlugRoundRoundNumberRoute: typeof GameSlugRoundRoundNumberRoute
@@ -110,6 +123,13 @@ declare module '@tanstack/react-router' {
       path: '/new-game'
       fullPath: '/new-game'
       preLoaderRoute: typeof NewGameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stats': {
+      id: '/stats'
+      path: '/stats'
+      fullPath: '/stats'
+      preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/game/$slug': {
@@ -139,6 +159,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   NewGameRoute: NewGameRoute,
+  StatsRoute: StatsRoute,
   GameSlugRoute: GameSlugRoute,
   GameSlugGameOverRoute: GameSlugGameOverRoute,
   GameSlugRoundRoundNumberRoute: GameSlugRoundRoundNumberRoute,

@@ -36,7 +36,7 @@ Convex requires `VITE_CONVEX_URL`. AI bots also need `AI_JUDGE_ENABLED=true` and
 - `convex/rounds.ts` - every round transition, shared by people and bots.
 - `convex/bots.ts` - scheduled bot turns, plus optional AI actions.
 - `convex/botProfiles.ts`, `convex/rosterBots.ts` - bot personas, stats, and memories.
-- `convex/stats.ts` - home page leaderboards.
+- `convex/stats.ts` - the stats page.
 - `convex/seed.ts` - card imports. Internal, so run them with `npx convex run`.
 
 ### Rules that must hold
@@ -51,7 +51,8 @@ Convex requires `VITE_CONVEX_URL`. AI bots also need `AI_JUDGE_ENABLED=true` and
 
 ### Routing
 
-- `index.tsx` - Home, join by code, leaderboards
+- `index.tsx` - Home, join by code
+- `stats.tsx` - Leaderboards
 - `new-game.tsx` - Create game
 - `game.$slug.tsx` - Join form and lobby
 - `game_.$slug.round_.$roundNumber.tsx` - Round play

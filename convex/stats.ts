@@ -4,7 +4,7 @@ import { query } from "./_generated/server";
 export const getHomeStats = query({
   args: { playerName: v.union(v.string(), v.null()) },
   handler: async (ctx, { playerName }) => {
-    // shortcut: reads whole tables on every home visit. Fine for hundreds of
+    // shortcut: reads whole tables on every visit to the stats page. Fine for hundreds of
     // games; move to running totals before it's thousands.
     const [games, players, cardStats, botProfiles, botProfileStats] =
       await Promise.all([
