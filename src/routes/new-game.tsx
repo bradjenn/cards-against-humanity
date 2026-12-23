@@ -123,8 +123,8 @@ function NewGamePage() {
         });
       }}
     >
-      {/* Stays beside the packs. Kept short, so it only scrolls in a low window. */}
-      <div className="space-y-8 lg:sticky lg:top-0 lg:-mx-4 lg:space-y-3 lg:max-h-[calc(100dvh-4.9rem)] lg:overflow-y-auto lg:px-4 lg:pb-4">
+      {/* Stays beside the packs. The rules stretch to fill it, and it only scrolls in a low window. */}
+      <div className="space-y-8 lg:sticky lg:top-0 lg:-mx-4 lg:flex lg:h-[calc(100dvh-4.9rem)] lg:flex-col lg:space-y-[clamp(0.75rem,10dvh-4.125rem,2rem)] lg:overflow-y-auto lg:px-4 lg:pb-4">
         <div className="lg:sticky lg:top-0 lg:z-10 lg:-mx-4 lg:bg-black lg:px-4 lg:pt-4">
           <BackLink />
           <h1 className="mt-1 text-4xl font-bold">New game</h1>
@@ -196,12 +196,12 @@ function NewGamePage() {
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset className="lg:flex lg:flex-1 lg:flex-col">
           <legend className="mb-2 font-bold">House rules</legend>
-          <ul className="divide-y divide-line rounded-2xl bg-surface">
+          <ul className="divide-y divide-line rounded-2xl bg-surface lg:flex lg:max-h-120 lg:flex-1 lg:flex-col">
             {HOUSE_RULES.map((rule) => (
-              <li key={rule.key}>
-                <label className="flex cursor-pointer items-center gap-3 px-4 py-3 lg:py-1">
+              <li key={rule.key} className="lg:flex-1">
+                <label className="flex h-full cursor-pointer items-center gap-3 px-4 py-3 lg:py-1">
                   <input
                     type="checkbox"
                     role="switch"
